@@ -14,6 +14,7 @@ const GatePage = React.lazy(() => import('@/features/gate/GatePage'));
 
 const StudentLayout = React.lazy(() => import('@/layouts/StudentLayout'));
 const StudentHomePage = React.lazy(() => import('@/features/student/StudentHomePage'));
+const StudentWalletPage = React.lazy(() => import('@/features/student/StudentWalletPage'));
 
 const VendorLayout = React.lazy(() => import('@/layouts/VendorLayout'));
 const VendorHomePage = React.lazy(() => import('@/features/vendor/VendorHomePage'));
@@ -57,7 +58,7 @@ export function AppRouter() {
             <Route index element={<StudentHomePage />} />
             <Route path="events" element={<NotAvailablePage title="Events" section="Student" />} />
             <Route path="scan" element={<NotAvailablePage title="Scan to Pay" section="Student" />} />
-            <Route path="wallet" element={<NotAvailablePage title="Wallet" section="Student" />} />
+            <Route path="wallet" element={<StudentWalletPage />} />
             <Route path="pass" element={<NotAvailablePage title="Fest Pass" section="Student" />} />
           </Route>
 

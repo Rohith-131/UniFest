@@ -34,23 +34,13 @@ export default function ClubAvailabilityPage() {
   });
 
   const venues = React.useMemo(() => venuesQuery.data?.venues ?? [], [venuesQuery.data]);
-
-  React.useEffect(() => {
-    if (!selectedVenueId && venues.length > 0) {
-      setSelectedVenueId(venues[0]!.id);
-    }
-  }, [selectedVenueId, venues]);
-
-  const selectedVenue = venues.find((v) => v.id === selectedVenueId) ?? null;
-
-  React.useEffect(() => {
-    setSelectedFacilities([]);
-  }, [selectedVenueId]);
+  const effectiveVenueId = selectedVenueId || (venues[0]?.id ?? '');
+  const selectedVenue = venues.find((v) => v.id === effectiveVenueId) ?? null;
 
   const availabilityQuery = useQuery({
-    queryKey: ['venue-availability', selectedVenueId, date],
-    queryFn: () => api.getVenueAvailability(selectedVenueId, date),
-    enabled: Boolean(selectedVenueId && date),
+    queryKey: ['venue-availability', effectiveVenueId, date],
+    queryFn: () => api.getVenueAvailability(effectiveVenueId, date),
+    enabled: Boolean(effectiveVenueId && date),
   });
 
   const requestMutation = useMutation({
@@ -58,7 +48,7 @@ export default function ClubAvailabilityPage() {
       const startsAt = istDateTimeToUtcIso(date, startTime);
       const endsAt = istDateTimeToUtcIso(date, endTime);
       return api.createBooking({
-        venueId: selectedVenueId,
+        venueId: effectiveVenueId,
         purpose: purpose.trim(),
         startsAt,
         endsAt,
@@ -69,7 +59,7 @@ export default function ClubAvailabilityPage() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['bookings'] });
-      qc.invalidateQueries({ queryKey: ['venue-availability', selectedVenueId, date] });
+      qc.invalidateQueries({ queryKey: ['venue-availability', effectiveVenueId, date] });
       pushToast({
         tone: 'success',
         title: 'Booking request submitted',
@@ -91,7 +81,7 @@ export default function ClubAvailabilityPage() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
-    if (!selectedVenueId) {
+    if (!effectiveVenueId) {
       setFormError('Select a venue first.');
       return;
     }
@@ -142,8 +132,11 @@ export default function ClubAvailabilityPage() {
                 <Field id="avail-venue" label="Venue">
                   <select
                     id="avail-venue"
-                    value={selectedVenueId}
-                    onChange={(e) => setSelectedVenueId(e.target.value)}
+                    value={effectiveVenueId}
+                    onChange={(e) => {
+                      setSelectedVenueId(e.target.value);
+                      setSelectedFacilities([]);
+                    }}
                     className="flex min-h-11 w-full rounded-[var(--radius-control)] border border-border bg-surface px-3 text-sm text-ink"
                   >
                     {venues.map((v) => (
