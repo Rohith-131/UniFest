@@ -1,0 +1,24 @@
+# Optional Docker Compose setup for PostgreSQL (fest, prooflab, fest_test).
+# NOTE: Untested on this host (Docker is not installed locally; local PostgreSQL 17 was used).
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: dadu-fest-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: fest
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-dbs.sql:/docker-entrypoint-initdb.d/init-dbs.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d fest"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
