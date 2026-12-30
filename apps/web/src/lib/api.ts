@@ -18,11 +18,13 @@ import type {
   CreateCheckinInput,
   CreateInvitationInput,
   CreatePaymentRequestInput,
+  CreateProofRunInput,
   CreateTopupInput,
   InvitationItem,
   LoginInput,
   PassDto,
   PaymentRequestItem,
+  ProofRunItem,
   PublicConfig,
   PublicGuestInvitationView,
   RegisterInput,
@@ -360,6 +362,24 @@ export const api = {
   getAdminDashboard(day?: string): Promise<{ dashboard: AdminDashboardData }> {
     const qs = day ? `?day=${encodeURIComponent(day)}` : '';
     return request<{ dashboard: AdminDashboardData }>(`/api/admin/dashboard${qs}`, {
+      method: 'GET',
+    });
+  },
+
+  // Final Slice Part B: Proof Lab
+  listProofRuns(): Promise<{ enabled: boolean; runs: ProofRunItem[] }> {
+    return request<{ enabled: boolean; runs: ProofRunItem[] }>('/api/admin/proof/runs', {
+      method: 'GET',
+    });
+  },
+  startProofRun(input: CreateProofRunInput): Promise<{ runId: string; run: ProofRunItem }> {
+    return request<{ runId: string; run: ProofRunItem }>('/api/admin/proof/runs', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+  getProofRun(runId: string): Promise<{ run: ProofRunItem }> {
+    return request<{ run: ProofRunItem }>(`/api/admin/proof/runs/${runId}`, {
       method: 'GET',
     });
   },

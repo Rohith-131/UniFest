@@ -33,6 +33,7 @@ const AdminLayout = React.lazy(() => import('@/layouts/AdminLayout'));
 const AdminHomePage = React.lazy(() => import('@/features/admin/AdminHomePage'));
 const AdminApprovalsPage = React.lazy(() => import('@/features/admin/AdminApprovalsPage'));
 const AdminUsersPage = React.lazy(() => import('@/features/admin/AdminUsersPage'));
+const AdminProofLabPage = React.lazy(() => import('@/features/admin/AdminProofLabPage'));
 
 function RoleHomeRedirect() {
   const { user, isLoading } = useAuth();
@@ -112,7 +113,7 @@ export function AppRouter() {
             <Route path="guests" element={<GuestsManagePage />} />
             <Route path="users" element={<AdminUsersPage />} />
             <Route path="audit" element={<NotAvailablePage title="Audit Log" section="Admin" />} />
-            <Route path="prooflab" element={<NotAvailablePage title="Proof Lab" section="Admin" />} />
+            <Route path="prooflab" element={<AdminProofLabPage />} />
           </Route>
 
           {/* Permission-based Gate screen (not a role) */}

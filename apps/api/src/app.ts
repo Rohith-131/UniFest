@@ -25,12 +25,16 @@ import {
 } from './modules/guests/routes.js';
 import { createCheckinsRouter } from './modules/checkins/routes.js';
 import { createDashboardRouter } from './modules/dashboard/routes.js';
+import { createProofLabRouter } from './modules/prooflab/routes.js';
+import { isSameDatabaseTarget } from './modules/prooflab/service.js';
+import { createPrismaClient } from './db/prisma.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export interface CreateAppOptions {
   prisma: PrismaClient;
+  proofPrisma?: PrismaClient | null;
   env: AppEnv;
   events?: EventPublisher;
   loginRateLimitMax?: number;
@@ -113,6 +117,29 @@ export function createApp(options: CreateAppOptions): Express {
   apiRouter.use('/auth', createAuthRouter({ prisma, env, loginRateLimitMax }));
   apiRouter.use('/admin', createAdminRouter(prisma));
   apiRouter.use('/admin', createDashboardRouter(prisma));
+
+  const resolvedProofPrisma =
+    options.proofPrisma !== undefined
+      ? options.proofPrisma
+      : env.PROOF_LAB_ENABLED && !isSameDatabaseTarget(env.DATABASE_URL, env.PROOF_DATABASE_URL)
+        ? createPrismaClient(env.PROOF_DATABASE_URL, env.DB_POOL_SIZE)
+        : null;
+
+  apiRouter.use(
+    '/admin/proof',
+    createProofLabRouter(prisma, resolvedProofPrisma, {
+      enabled: env.PROOF_LAB_ENABLED,
+      databaseUrl: env.DATABASE_URL,
+      proofDatabaseUrl: env.PROOF_DATABASE_URL,
+      poolSize: env.DB_POOL_SIZE,
+      paySecret: env.PAY_SECRET,
+      receiptSecret: env.RECEIPT_SECRET,
+      passPrivateKey: env.PASS_PRIVATE_KEY,
+      passPublicKey: env.PASS_PUBLIC_KEY,
+      festStartDate: env.FEST_START_DATE,
+      festEndDate: env.FEST_END_DATE,
+    })
+  );
   apiRouter.use('/venues', createVenuesRouter(prisma, events));
   apiRouter.use('/bookings', createBookingsRouter(prisma, events));
   apiRouter.use('/wallet', createWalletRouter(prisma, events, env.RECEIPT_SECRET));

@@ -313,3 +313,23 @@ export const dashboardQuerySchema = z
   .strict();
 
 export type DashboardQuery = z.infer<typeof dashboardQuerySchema>;
+
+// --- Final Slice: Proof Lab ---
+export const PROOF_SCENARIOS = [
+  'room_race',
+  'many_payers_one_request',
+  'double_spend',
+  'idempotency_replay',
+  'gate_race',
+] as const;
+
+export type ProofScenario = (typeof PROOF_SCENARIOS)[number];
+
+export const createProofRunSchema = z
+  .object({
+    scenario: z.enum(PROOF_SCENARIOS),
+    attempts: z.coerce.number().int().min(2).max(100).default(50),
+  })
+  .strict();
+
+export type CreateProofRunInput = z.infer<typeof createProofRunSchema>;

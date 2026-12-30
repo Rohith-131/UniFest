@@ -291,3 +291,62 @@ export interface AdminDashboardData {
     createdAt: string;
   }>;
 }
+
+// --- Final Slice: Proof Lab & Conflict Suggestions DTOs ---
+export interface ProofTileOutcome {
+  index: number;
+  outcome: 'succeeded' | 'replayed' | 'rejected' | 'error';
+  code: string;
+  message: string;
+  latencyMs: number;
+}
+
+export interface ProofIntegrityCheck {
+  name: string;
+  expected: string;
+  actual: string;
+  passed: boolean;
+}
+
+export interface ProofRunReport {
+  total: number;
+  successful: number;
+  replayed: number;
+  rejected: number;
+  rejectedByReason: Record<string, number>;
+  unexpectedErrors: number;
+  durationMs: number;
+  medianLatencyMs: number;
+  p95LatencyMs: number;
+  poolSize: number;
+  tiles: ProofTileOutcome[];
+  integrityChecks: ProofIntegrityCheck[];
+  verdict: 'passed' | 'failed';
+}
+
+export interface ProofRunItem {
+  id: string;
+  scenario:
+    | 'room_race'
+    | 'many_payers_one_request'
+    | 'double_spend'
+    | 'idempotency_replay'
+    | 'gate_race';
+  startedBy: string;
+  attempts: number;
+  status: 'running' | 'passed' | 'failed' | 'error';
+  results: ProofRunReport | null;
+  errorMessage?: string | null;
+  createdAt: string;
+}
+
+export interface BookingConflictSuggestion {
+  kind: 'alternate_venue' | 'alternate_time';
+  venueId: string;
+  venueName: string;
+  venueBuilding: string;
+  venueCapacity: number;
+  startsAt: string;
+  endsAt: string;
+  reason: string;
+}
