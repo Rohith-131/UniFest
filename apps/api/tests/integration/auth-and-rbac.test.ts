@@ -264,7 +264,7 @@ describe('authentication, sessions, origin checks, and RBAC (fest_test)', () => 
     };
 
     for (const perm of ALL_PERMISSIONS) {
-      const route = `/api/__test/permissions/${perm}`;
+      const route = `/api/__test/permissions/${perm.replace(':', '/')}`;
       // Anonymous -> 401
       expect((await request(app).get(route)).status).toBe(401);
 
@@ -278,7 +278,7 @@ describe('authentication, sessions, origin checks, and RBAC (fest_test)', () => 
     // student1 has explicit checkin:scan grant
     const student1Cookie = extractCookie((await loginAs(app, 'student1@fest.test')).headers['set-cookie']);
     const gateGranted = await request(app)
-      .get(`/api/__test/permissions/${PERMISSIONS.CHECKIN_SCAN}`)
+      .get(`/api/__test/permissions/${PERMISSIONS.CHECKIN_SCAN.replace(':', '/')}`)
       .set('Cookie', student1Cookie);
     expect(gateGranted.status).toBe(200);
 
@@ -288,7 +288,7 @@ describe('authentication, sessions, origin checks, and RBAC (fest_test)', () => 
       enableTestPermissionRoutes: true,
     });
     const prodCheck = await request(prodApp)
-      .get(`/api/__test/permissions/${PERMISSIONS.USER_MANAGE}`)
+      .get(`/api/__test/permissions/${PERMISSIONS.USER_MANAGE.replace(':', '/')}`)
       .set('Cookie', roleCookies.admin);
     expect(prodCheck.status).toBe(404);
   });

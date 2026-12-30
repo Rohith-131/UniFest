@@ -86,8 +86,9 @@ export function createApp(options: CreateAppOptions): Express {
     const testPermRouter = Router();
     const requireAuth = createRequireAuth(prisma);
     for (const permissionCode of ALL_PERMISSIONS) {
+      const routePath = `/${permissionCode.replace(':', '/')}`;
       testPermRouter.get(
-        `/${permissionCode}`,
+        routePath,
         requireAuth,
         requirePermission(permissionCode),
         (req, res) => {

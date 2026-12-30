@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import type { PrismaClient } from '@prisma/client';
 import { loginSchema, registerSchema, type LoginInput, type RegisterInput } from '@fest/shared';
 import type { AppEnv } from '../../config/env.js';
