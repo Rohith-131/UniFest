@@ -2,7 +2,7 @@
 
 Modular-monolith PERN platform (PostgreSQL, Express, React, Node.js, TypeScript everywhere) for campus fest operations: authentication, role-based access control, venue bookings, events, wallet ledger, guest passes, check-in gates, audit logs, and Proof Lab.
 
-> **Current status**: Slice 1 & Slice 2 complete — foundation, 26-table database schema with DB-level invariants, server-side auth & RBAC, Admin Users, Room Booking (club availability/requests + admin approvals), Wallet & double-entry ledger, Payment Request QR, Receipt Verification QR, payment reversals, and concurrency test suite.
+> **Current status**: Slice 1, Slice 2 & Slice 3 complete — foundation, 26-table database schema (plus additive `passes.short_code`), server-side auth & RBAC, Admin Users, Room Booking, Wallet & double-entry ledger, Payment Request QR, Receipt Verification QR, payment reversals, Guests & Invitations with itineraries, Ed25519 Passes, Gate Check-in with single-admission per day & `scan_attempts`, and live SQL-aggregated Admin Dashboard with Recharts.
 
 ## Prerequisites
 
@@ -54,6 +54,9 @@ Validated strictly at startup with Zod (`apps/api/src/config/env.ts`). Never com
 | `DATABASE_URL` | PostgreSQL connection URL for `fest` |
 | `PROOF_DATABASE_URL` | PostgreSQL connection URL for `prooflab` |
 | `TEST_DATABASE_URL` | PostgreSQL connection URL for `fest_test` (used exclusively by automated tests) |
+| `DB_POOL_SIZE` | Prisma PostgreSQL connection pool size (default `10`, safe for small hosted PostgreSQL; max `100`) |
+| `FEST_START_DATE` | Optional fest pass start date `YYYY-MM-DD` in `Asia/Kolkata` (defaults to today) |
+| `FEST_END_DATE` | Optional fest pass end date `YYYY-MM-DD` in `Asia/Kolkata` (defaults to today + 2 days) |
 | `DEMO_MODE` | `true` or `false`; enables seeding, `demo:reset`, and demo email chips on Login |
 | `SEED_PASSWORD` | Password used for all seeded demo accounts (min 10 chars, required when `DEMO_MODE=true`) |
 | `PAY_SECRET` | High-entropy secret (min 32 chars) for payment token signing |

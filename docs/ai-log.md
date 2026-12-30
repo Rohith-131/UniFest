@@ -226,3 +226,77 @@ Then give the same kind of final report with actual test output, state clearly a
 - **Static Checks & Build**: PASS — `npm run typecheck` (0 errors), `npm run lint` (0 errors, 0 warnings), `npm run build` (all 3 workspaces built cleanly).
 - **Seed & Reset (`fest`)**: PASS — `npm run demo:reset` rebuilt Slice 1 + Slice 2 data through services; subsequent `npm run db:seed` skipped cleanly without duplicates.
 - **Browser E2E Verification (`http://localhost:3001`, production single-origin server)**: PASS — Verified Club availability/booking, Admin clash warning + approve/reject, Vendor keypad + QR + short code (`HUQ59XDW`), Student wallet top-up (`₹50 -> ₹150`), Student short-code resolve + explicit authorise (`₹150 -> ₹100`) + signed Receipt QR, Vendor single-use receipt verify + duplicate 409 rejection + refund (`Reversed` badge), 0 console errors, 0 uncaught page errors. Physical phone camera scanning could not be exercised in headless/desktop webview (manual short-code fallback and camera-unavailable handling were verified).
+
+
+---
+
+# AI Engineering Log — Slice 3 (DADU Hackathon)
+
+## 1. Slice 3 Prompt (Verbatim)
+
+```text
+Slice 2 is accepted. Build Slice 3: the remaining mandatory features. Follow earlier rules, schema, design tokens and transaction patterns. Give a short plan, then proceed without waiting. Time is very short.
+
+FIRST, FIX
+- /student/wallet overflows at 360px (measured 554px). Fix it and check every page for horizontal overflow at 360px.
+- Verify in the browser with two separate sessions that the vendor's waiting screen changes to paid by itself.
+- Make the database pool size configurable (DB_POOL_SIZE) with a safe default for a small hosted PostgreSQL.
+
+PART A: GUESTS AND PASSES
+- POST /api/invitations (admin, club): name, email, kind guest|performer. Returns a link with a 256-bit token, shown once; store only its hash, set an expiry, never log it. One active invitation per guest per host.
+- GET /api/invitations (club sees own only); POST /:id/resend (rotates link) and /:id/revoke (also revokes the pass); PUT /:id/itinerary (arrival, transport, rehearsal, performance, hospitality, departure: time, location, notes). Ownership enforced.
+- Public GET /api/guest/:linkToken and POST /respond (accept or decline once; accept issues the pass). Rate limited.
+- GET /api/me/pass (student) issues one fest pass on first request.
+- Pass window from FEST_START_DATE and FEST_END_DATE (default: today to today+2, Asia/Kolkata).
+- Pass token: Ed25519-signed {v, typ:"pass", passId, ver}.
+- Gate fallback needs a manual code. Add one additive migration: passes.short_code text unique (8 random unambiguous characters, backfill if needed). Change nothing else in the schema.
+
+PART B: CHECK-IN
+- POST /api/checkins (checkin:scan): token or short code, plus gate name.
+- One transaction: lock the pass FOR SHARE; require active, matching version and valid window; INSERT ... ON CONFLICT (pass_id, fest_day) DO NOTHING; fest_day is the server's date in Asia/Kolkata. Duplicates return the first time and gate.
+- Record every outcome in scan_attempts (admitted, duplicate, invalid, revoked, expired).
+- GET /api/checkins by day and gate.
+
+PART C: ADMIN DASHBOARD
+- GET /api/admin/dashboard?day=: pending bookings and accounts, bookings that day, net sales (payments minus reversals), redemption count, footfall (unique passes admitted that day, split guest and student), hourly sales and admissions, recent activity from audit logs. Use Asia/Kolkata day boundaries and aggregate in SQL.
+- UI: stat cards, approval queue with links, one Recharts chart (pinned), activity list, day picker. Poll every 5 s and show last-updated time and a connection-lost state.
+
+UI
+- Guest page (phone first): invite, accept/decline, pass QR and code, itinerary.
+- Student Pass tab; club and admin Guests pages with invite, copy link, status, itinerary editor, revoke.
+- /gate: camera scan with manual code, large admitted (green), duplicate (amber) and invalid (red) results.
+
+SEED
+Through the services, only if absent: guests and performers in invited, accepted and checked-in states with itineraries, some student passes, and admissions today and on the previous two days (inject a clock into the service for seeding only, never from HTTP). demo:reset rebuilds everything.
+
+TESTS (fest_test)
+- 20 parallel scans of one pass: exactly 1 admitted, 19 duplicate.
+- Forged, wrong-type, revoked, expired and old-version passes rejected.
+- Invitation ownership, role checks, expired and rotated links, double response.
+- Footfall counts each pass once per day; net sales matches the ledger.
+- All earlier tests still pass.
+
+FINISH
+Update README, docs/security.md, docs/decisions.md and docs/ai-log.md (this prompt and follow-ups, no secrets). Browser-test the new flows, commit per part, give the same final report with actual output and unverified items, and stop.
+```
+
+---
+
+## 2. Slice 3 Plan Followed
+
+1. **Fixes & Additive Migration (`1f653f8`)**: Fixed `/student/wallet` 360px overflow (`overflow-x: clip`, `min-w-0`, `break-words`), added configurable `DB_POOL_SIZE` (default `10`, max `100`) and optional `FEST_START_DATE`/`FEST_END_DATE`, pinned `recharts@3.11.3`, and added one strictly additive migration `20261230010000_add_pass_short_code` applied to `fest`, `prooflab`, and `fest_test`.
+2. **Part A — Guests & Ed25519 Passes (`54f37b9`)**: Built `modules/guests` (invitations CRUD, 256-bit SHA-256-hashed invite links shown once and never logged, rotate/resend, revoke also revoking pass, itinerary editor, rate-limited public `/api/guest/:linkToken` + `/respond`, `/api/me/pass`, Ed25519 `{v:1, typ:"pass", passId, ver}` signing/verification) and UI (`GuestPortalPage`, `StudentPassPage`, `GuestsManagePage` for Club & Admin).
+3. **Part B — Check-in Gate (`a643b4e`)**: Built `modules/checkins` (`FOR SHARE` pass lock, active/version/window checks, `INSERT ... ON CONFLICT (pass_id, fest_day) DO NOTHING` using `Asia/Kolkata` `fest_day`, durable `scan_attempts` recording for all 5 outcomes, `GET /api/checkins`) and upgraded `/gate` UI with camera + manual code and large Green Admitted / Amber Duplicate / Red Invalid result banners.
+4. **Part C — Admin Dashboard (`bb31ad3`)**: Built `modules/dashboard` SQL aggregations in `Asia/Kolkata` boundaries (pending bookings/accounts, day bookings, net sales = payments minus reversals, redemptions, unique footfall split student/guest, 24-hour sales/admissions, recent audit activity) and `AdminHomePage` with stat cards, approval queue links, pinned Recharts `ComposedChart`, day picker, 5s polling, last-updated IST timestamp, and connection-lost banner.
+5. **Extended Seed & Tests (`f867d07`)**: Added `seed-slice3.ts` wired into `seed.ts` & `demo-reset.ts` (service-driven guests/performers with itineraries, student passes, admissions across today and previous 2 days via injected clock) and `slice3-guests-checkins-dashboard.test.ts` (20-way parallel scan concurrency, forged/wrong-type/revoked/expired/old-version pass rejection, invitation ownership/rotation/expiry/double-response/revoke, dashboard footfall & ledger net sales accuracy).
+6. **Live Browser Verification & Docs**: Verified two-session vendor live auto-poll (`XJRNKJZ7`, automatic transition to `Payment Confirmed` / `Paid by Diya Nair` without reload), `360x780` zero horizontal overflow across all pages, Guest Portal + Accept + Pass QR, Student Pass QR, Gate Check-in (admitted/duplicate/invalid), and Admin Dashboard Recharts + 5s poll with 0 console errors and 0 uncaught page errors.
+
+---
+
+## 3. Slice 3 Final Verification Summary
+
+- **Automated Suite (`npm test` on `fest_test`)**: PASS — 8/8 test files, 32/32 tests passed (`SLICE3_ALL test=0 reset=0 reseed=0 typecheck=0 lint=0 build=0`).
+- **Additive Migration (`20261230010000_add_pass_short_code`)**: Applied cleanly to `fest`, `prooflab`, and `fest_test`.
+- **Two-Session Live Vendor Auto-Poll**: PASS — Vendor waiting screen (`XJRNKJZ7`) automatically switched to `Payment Confirmed` (`₹20.00`, `Paid by Diya Nair`) via 2s polling when paid by an independent `student1@fest.test` session.
+- **360x780 Layout Check**: PASS across `/login`, `/student/wallet`, `/student/scan`, `/student/pass`, `/vendor`, `/vendor/sales`, `/club/availability`, `/club/bookings`, `/club/guests`, `/gate`, `/admin`, `/admin/approvals`, `/admin/users`, `/admin/guests`, and `/guest/:linkToken` (`horizScrollDelta=0`, `htmlWidth <= 360px`).
+- **Browser Console / Page Errors**: 0 console errors, 0 uncaught page errors.

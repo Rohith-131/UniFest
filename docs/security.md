@@ -37,6 +37,12 @@
   - Venue availability returns only approved busy intervals (`startsAt`, `endsAt`) so clubs never see another club's booking details.
   - Vendor self-reversal is restricted to 15 minutes from payment time; admin reversal has no window limit; single reversal enforced by unique `reverses_id`.
 
+## Slice 3: Guests, Ed25519 Passes, Check-in & Dashboard Security
+- **Invitation Links**: 256-bit CSPRNG link tokens shown once upon creation or rotation (`resend`). Only the SHA-256 hash (`guest_invitations.link_token_hash`) is persisted; raw tokens are never logged in console or `audit_logs`. Public `/api/guest/:linkToken` and `/respond` routes are rate-limited (`express-rate-limit`), reject revoked/expired links, and allow only a single response.
+- **Revocation**: Revoking an invitation sets both `guest_invitations.status = 'revoked'` and any issued `passes.status = 'revoked'` inside one transaction. Cross-club access to another club's invitations returns `404`.
+- **Ed25519 Signed Passes**: Pass tokens (`{ v: 1, typ: "pass", passId, ver }`) are asymmetrically signed with `PASS_PRIVATE_KEY` and verified with `PASS_PUBLIC_KEY`. Gate check-in locks the pass `FOR SHARE`, validates `status === 'active'`, matching `version`, and `valid_from..valid_to`, and admits atomically once per `Asia/Kolkata` `fest_day` via `INSERT ... ON CONFLICT (pass_id, fest_day) DO NOTHING`.
+- **Auditability**: Every gate scan outcome (`admitted`, `duplicate`, `invalid`, `revoked`, `expired`) is committed to `scan_attempts`. Injected clocks exist strictly for seeding/tests and are never accepted from HTTP requests.
+
 ## Database-Level Invariants
 - Append-only protection via `BEFORE UPDATE OR DELETE` triggers on `ledger_transactions`, `ledger_entries`, and `audit_logs`.
 - Deferred double-entry zero-sum enforcement at commit on `ledger_transactions` and `ledger_entries`.
