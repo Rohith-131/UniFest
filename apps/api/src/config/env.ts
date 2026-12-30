@@ -1,10 +1,12 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
-dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
-dotenv.config();
+const rootEnv = path.resolve(process.cwd(), '../../.env');
+if (fs.existsSync(rootEnv)) dotenv.config({ path: rootEnv });
+if (fs.existsSync(path.resolve(process.cwd(), '.env'))) dotenv.config();
 
 function normalizePem(raw: string): string {
   return raw.replace(/\\n/g, '\n').trim();
@@ -38,8 +40,14 @@ const envSchema = z
       .transform((u) => new URL(u).origin),
     DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
     PROOF_DATABASE_URL: z.string().min(1, 'PROOF_DATABASE_URL is required'),
+    DIRECT_DATABASE_URL: z.string().min(1).optional(),
+    PROOF_DIRECT_DATABASE_URL: z.string().min(1).optional(),
     TEST_DATABASE_URL: z.string().min(1).optional(),
-    DB_POOL_SIZE: z.coerce.number().int().min(1).max(100).default(10),
+    DB_POOL_SIZE: z.coerce.number().int().min(1).max(100).default(5),
+    PROOF_LAB_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
     FEST_START_DATE: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/, 'FEST_START_DATE must be YYYY-MM-DD')

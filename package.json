@@ -2,6 +2,10 @@
   "name": "campus-fest-platform",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "24.18.0",
+    "npm": ">=10.0.0"
+  },
   "workspaces": [
     "packages/shared",
     "apps/api",
@@ -9,8 +13,9 @@
   ],
   "scripts": {
     "dev": "concurrently -n api,web -c blue,magenta \"npm run dev --workspace=@fest/api\" \"npm run dev --workspace=@fest/web\"",
-    "build": "npm run build --workspace=@fest/shared && npm run build --workspace=@fest/api && npm run build --workspace=@fest/web",
+    "build": "npm run db:generate && npm run build --workspace=@fest/shared && npm run build --workspace=@fest/api && npm run build --workspace=@fest/web",
     "start": "npm run start --workspace=@fest/api",
+    "start:render": "npm run db:migrate && npm run start --workspace=@fest/api",
     "typecheck": "npm run typecheck --workspace=@fest/shared && npm run typecheck --workspace=@fest/api && npm run typecheck --workspace=@fest/web",
     "lint": "eslint packages/shared/src apps/api/src apps/api/tests apps/api/prisma apps/web/src",
     "test": "npm run test --workspace=@fest/api",

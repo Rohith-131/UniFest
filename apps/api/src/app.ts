@@ -89,7 +89,18 @@ export function createApp(options: CreateAppOptions): Express {
   apiRouter.use(createOriginGuard(env.APP_ORIGIN));
 
   apiRouter.get('/health', (_req, res) => {
-    res.status(200).json({ data: { status: 'ok' } });
+    res.status(200).json({ data: { status: 'ok', uptimeSec: Math.floor(process.uptime()) } });
+  });
+
+  apiRouter.get('/health/ready', async (_req, res) => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      res.status(200).json({ data: { status: 'ready', db: 'ok' } });
+    } catch {
+      res.status(503).json({
+        error: { code: 'DB_UNAVAILABLE', message: 'Database connection check failed' },
+      });
+    }
   });
 
   apiRouter.get('/config', (_req, res) => {

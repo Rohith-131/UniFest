@@ -1,12 +1,14 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import dotenv from 'dotenv';
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../src/db/prisma.js';
 import { ALL_TABLES_FOR_TRUNCATE, seedDemoData } from './seed-lib.js';
 import { seedSlice2Activity } from './seed-slice2.js';
 import { seedSlice3Activity } from './seed-slice3.js';
 
-dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
-dotenv.config();
+const rootEnv = path.resolve(process.cwd(), '../../.env');
+if (fs.existsSync(rootEnv)) dotenv.config({ path: rootEnv });
+if (fs.existsSync(path.resolve(process.cwd(), '.env'))) dotenv.config();
 
 function normalizePem(raw: string): string {
   return raw.replace(/\\n/g, '\n').trim();
@@ -32,7 +34,7 @@ async function main() {
     process.exit(1);
   }
 
-  const prisma = new PrismaClient();
+  const prisma = createPrismaClient(process.env.DIRECT_DATABASE_URL || process.env.DATABASE_URL);
   try {
     const tableList = ALL_TABLES_FOR_TRUNCATE.map((t) => `"${t}"`).join(', ');
     await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${tableList} RESTART IDENTITY CASCADE`);
