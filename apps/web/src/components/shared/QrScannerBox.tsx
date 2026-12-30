@@ -13,7 +13,9 @@ export function QrScannerBox({
   const containerId = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const scannerRef = React.useRef<Html5Qrcode | null>(null);
   const onScanRef = React.useRef(onScan);
-  onScanRef.current = onScan;
+  React.useEffect(() => {
+    onScanRef.current = onScan;
+  }, [onScan]);
 
   const [cameraState, setCameraState] = React.useState<'idle' | 'starting' | 'active' | 'denied'>(
     'idle'

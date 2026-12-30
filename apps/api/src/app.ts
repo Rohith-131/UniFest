@@ -16,6 +16,7 @@ import { createAuthRouter } from './modules/auth/routes.js';
 import { createAdminRouter } from './modules/admin/routes.js';
 import { createBookingsRouter, createVenuesRouter } from './modules/bookings/routes.js';
 import { createWalletRouter } from './modules/wallet/routes.js';
+import { createPaymentRequestsRouter } from './modules/payments/routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -95,6 +96,13 @@ export function createApp(options: CreateAppOptions): Express {
   apiRouter.use('/venues', createVenuesRouter(prisma, events));
   apiRouter.use('/bookings', createBookingsRouter(prisma, events));
   apiRouter.use('/wallet', createWalletRouter(prisma, events, env.RECEIPT_SECRET));
+  apiRouter.use(
+    '/payment-requests',
+    createPaymentRequestsRouter(prisma, events, {
+      paySecret: env.PAY_SECRET,
+      receiptSecret: env.RECEIPT_SECRET,
+    })
+  );
 
   // Test-only permission routes — strictly gated so they NEVER ship in dev or production
   if (enableTestPermissionRoutes === true && env.NODE_ENV === 'test') {
