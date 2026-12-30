@@ -300,3 +300,61 @@ Update README, docs/security.md, docs/decisions.md and docs/ai-log.md (this prom
 - **Two-Session Live Vendor Auto-Poll**: PASS — Vendor waiting screen (`XJRNKJZ7`) automatically switched to `Payment Confirmed` (`₹20.00`, `Paid by Diya Nair`) via 2s polling when paid by an independent `student1@fest.test` session.
 - **360x780 Layout Check**: PASS across `/login`, `/student/wallet`, `/student/scan`, `/student/pass`, `/vendor`, `/vendor/sales`, `/club/availability`, `/club/bookings`, `/club/guests`, `/gate`, `/admin`, `/admin/approvals`, `/admin/users`, `/admin/guests`, and `/guest/:linkToken` (`horizScrollDelta=0`, `htmlWidth <= 360px`).
 - **Browser Console / Page Errors**: 0 console errors, 0 uncaught page errors.
+
+---
+
+# AI Engineering Log — Final Slice (DADU Hackathon)
+
+## 1. Final Slice Prompt (Verbatim)
+
+```text
+Slice 3 is accepted. Build the final slice. Follow earlier rules. Give a short plan, then proceed without waiting. Time is very short: do the parts in order and commit after each.
+
+PART A: DEPLOYMENT READINESS (do first)
+- Target: one Render web service (free) plus Neon PostgreSQL with databases fest and prooflab.
+- Make build, migration, seed and start work using only platform environment variables (no .env file). Install devDependencies during the build even with NODE_ENV=production. Pin the Node version. Add a health endpoint. Handle Neon SSL, direct versus pooled connection strings, slow cold starts and a small connection limit.
+- Write docs/deploy.md: exact click-by-click steps, build and start commands, every variable name (no values), how to generate new production secrets and keys, how to seed once, and how to check success. DEMO_MODE stays true for the judged demo.
+- Commit, show me those steps in chat at once, then continue with Part B without waiting.
+
+PART B: PROOF LAB (admin only, permission prooflab:run)
+- Uses PROOF_DATABASE_URL with its own Prisma client and a silent event publisher, calling the SAME service functions as production. Refuse to run if it points to the same database as DATABASE_URL. Never write to the main database, including run history: proof_runs lives in prooflab. PROOF_LAB_ENABLED can switch it off.
+- POST /api/admin/proof/runs (scenario, attempts 2-100, default 50) returns runId; GET /api/admin/proof/runs/:id and a recent-runs list. One run at a time; stale runs expire.
+- Each run truncates the sandbox except proof_runs, seeds it (one precomputed password hash, to stay fast), releases all attempts together, records each outcome and latency, then runs integrity queries.
+- Scenarios and expected results: room race (1 approval, rest conflicts); many students paying one request (1 payment); double spend with balance ₹100 and ₹100 requests (1 payment, balance 0); same idempotency key repeated (1 transaction, rest replays); one gate pass scanned repeatedly (1 admitted).
+- Report: total, successful, rejected by reason, replayed, unexpected errors, execution time, median and P95 latency, pool size, each integrity check with its measured value, PASS or FAIL. PASS needs the exact expected counts, zero unexpected errors and all checks true.
+- UI: permanent "Sandbox: live data is not touched" badge, five scenario cards, attempts slider, a tile grid that animates the recorded outcomes and is labelled "Replay of recorded results", tap a tile for reason and latency, stats row, integrity checklist, large verdict banner. Works at 360px.
+- Tests: all five pass with 50 attempts; main database row counts are identical before and after; non-admin gets 403.
+
+PART C: DOCUMENTS (required deliverables, describe only what is actually built)
+- docs/architecture.md: Mermaid system diagram, Mermaid ER diagram, schema with constraints, tech choices and reasons, transaction design.
+- docs/security-and-failure.md, about one page: fraud, concurrency, crowd-peak load, network drops, and honest limitations.
+- A small dependency-free load script against the real HTTP API on a local test database (200 concurrent reads and 50 concurrent payments). Put measured numbers in that note, labelled as local.
+- README: features, setup from a clean clone, seed/demo accounts, environment variables, live URL placeholder, AI disclosure with docs/ai-log.md (all prompts and follow-ups, workflow) and a chat links placeholder. Scan tracked files and git history for secrets and report the result.
+
+PART D: ONLY IF A-C ARE COMPLETE AND VERIFIED
+- Smart conflict suggestions: on a booking conflict, offer up to 3 options: other rooms free at that time with enough capacity and facilities (smallest first), then nearest free times in the same room that day. One tap fills the form.
+
+FINISH
+All tests, typecheck, lint and build must pass. Browser-test Proof Lab. Give the final report with actual output and everything unverified, then stop.
+```
+
+---
+
+## 2. Final Slice Plan Followed
+
+1. **Part A — Deployment Readiness (`9d34840`)**: Pinned Node `24.18.0` (`.nvmrc`, `.node-version`, `package.json` `engines.node`), made `.env` loading strictly optional (`fs.existsSync`), added `DIRECT_DATABASE_URL`, `PROOF_DIRECT_DATABASE_URL`, `PROOF_LAB_ENABLED` (default `true`), lowered `DB_POOL_SIZE` default to `5` for Neon Free, auto-configured Neon `sslmode=require`, `pgbouncer=true` on `-pooler` endpoints, and 30s connect/pool timeouts, updated `migrate-all.ts` to prefer direct URLs for migrations, added `GET /api/health` and `GET /api/health/ready`, updated root `build` (with `db:generate`) and `start:render`, wrote `docs/deploy.md`, and presented the deploy steps immediately in chat.
+2. **Part B — Proof Lab (`89b08e3`)**: Added shared Proof Lab Zod schemas/DTOs in `@fest/shared`, built `apps/api/src/modules/prooflab/{queries,service,routes}.ts` backed by a dedicated `proofPrisma` client + silent event publisher calling the exact production services (`createBookingService`, `createWalletService`, `createPaymentService`, `createCheckinService`), enforced `prooflab:run`, `PROOF_LAB_ENABLED`, same-DB refusal, stale-run expiry, and single active run partial unique index, added all 5 concurrency scenarios (`room_race`, `many_payers_one_request`, `double_spend`, `idempotency_replay`, `gate_race`) with fast precomputed password hash seeding, built `AdminProofLabPage.tsx` with permanent `"Sandbox: live data is not touched"` badge, 5 scenario cards, slider, `"Replay of recorded results"` animated tile grid with tap detail, stats row, integrity checklist, PASS/FAIL banner, and recent runs, and verified all 5 scenarios at 50 attempts with identical main DB row counts across all 26 tables (`prooflab.test.ts`).
+3. **Part C — Documentation, Local Load Script & Secret Scan (`e99bb54`)**: Wrote dependency-free `scripts/load-test.mjs` and measured local HTTP benchmarks against built `apps/api/dist/server.js` on `fest_test` (`DB_POOL_SIZE=25`: 200 concurrent reads `200/200` in `375 ms`, P95 `370 ms`, `533.3 req/s`; 50 concurrent payments `50/50` in `281 ms`, P95 `270 ms`, `177.9 tx/s`; 0 unbalanced txns / 0 wallet mismatches), wrote as-built `docs/architecture.md` (Mermaid system + ER diagrams, 26-table schema/constraints, tech choices, transaction design), wrote ~1-page `docs/security-and-failure.md`, updated `README.md` (features, setup, demo accounts, env vars, live URL & AI chat links placeholders), and scanned all tracked files + full Git history for secret leaks (0 leaks, `.env` never tracked or committed).
+4. **Part D — Smart Booking Conflict Suggestions (`824ee9e`)**: Extended `createBookingService.requestBooking` to return up to 3 `BookingConflictSuggestion` options in `409 BOOKING_CONFLICT` error details (free active alternate rooms matching capacity & required facilities sorted smallest first, then nearest free same-duration IST slots in the same room that day), updated `ClubAvailabilityPage.tsx` with one-tap suggestion buttons that populate the form and clear the conflict alert, and added integration test coverage in `bookings.test.ts`.
+5. **Final Verification**: Ran full `typecheck`, `lint`, `npm test` (9 files, 35/35 tests passed), `npm run build`, and live browser verification of Proof Lab (desktop + `360x780`, 0 horizontal overflow, tile detail, PASS verdicts) and Part D conflict suggestions (1-tap fill + successful booking submission, 0 console/page errors).
+
+---
+
+## 3. Final Slice Verification Summary
+
+- **Automated Test Suite (`npm test` on `fest_test` + `prooflab`)**: PASS — 9/9 test files, 35/35 tests passed in 33.51s (including all 5 Proof Lab scenarios at 50 attempts with 0 main DB changes, and Part D smart conflict suggestions).
+- **Static Checks & Build**: PASS — `npm run typecheck` (0 errors), `npm run lint` (0 errors), `npm run build` (0 errors, Vite built in 4.88s).
+- **Local Load Benchmark (`scripts/load-test.mjs` on `fest_test`, `DB_POOL_SIZE=25`)**: 200 concurrent reads `200/200` (`375 ms`, median `336 ms`, P95 `370 ms`, `533.3 req/s`); 50 concurrent payments `50/50` (`281 ms`, median `162 ms`, P95 `270 ms`, `177.9 tx/s`); 0 unbalanced ledger transactions, 0 wallet balance mismatches.
+- **Secret Scan**: 0 leaks across 144 tracked files, 3 Part C files, and all 22 Git commits; `.env` is gitignored and never appeared in Git history.
+- **Browser E2E Verification (`http://localhost:3001`, production single-origin server)**: PASS — Verified Proof Lab (`Room Booking Race` 50 attempts PASS `109 ms`, `Double-Spend Attack` 50 attempts PASS `69 ms`, `"Sandbox: live data is not touched"` badge, `"Replay of recorded results"` tile grid + tile detail tap, `360x780` zero horizontal overflow) and Part D one-tap booking conflict suggestions (`409` -> 3 IST slots -> 1-tap fill -> `201` submitted on `/club/bookings`), `0` console errors and `0` uncaught page errors.
+- **Unverified Locally**: Live Render Free + Neon PostgreSQL deployment itself (pending user deploy via `docs/deploy.md`), `docker-compose.yml` (Docker not installed locally), and physical smartphone camera QR scanning (manual short-code fallback and camera-unavailable state verified).
