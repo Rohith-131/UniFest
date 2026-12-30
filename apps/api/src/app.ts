@@ -23,6 +23,7 @@ import {
   createMePassRouter,
   createPublicGuestRouter,
 } from './modules/guests/routes.js';
+import { createCheckinsRouter } from './modules/checkins/routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -120,6 +121,7 @@ export function createApp(options: CreateAppOptions): Express {
   apiRouter.use('/invitations', createInvitationsRouter(prisma, events, guestConfig));
   apiRouter.use('/guest', createPublicGuestRouter(prisma, events, guestConfig));
   apiRouter.use('/me', createMePassRouter(prisma, events, guestConfig));
+  apiRouter.use('/checkins', createCheckinsRouter(prisma, events, env.PASS_PUBLIC_KEY));
 
   // Test-only permission routes — strictly gated so they NEVER ship in dev or production
   if (enableTestPermissionRoutes === true && env.NODE_ENV === 'test') {
