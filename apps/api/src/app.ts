@@ -18,6 +18,11 @@ import { createBookingsRouter, createVenuesRouter } from './modules/bookings/rou
 import { createWalletRouter } from './modules/wallet/routes.js';
 import { createPaymentRequestsRouter } from './modules/payments/routes.js';
 import { createPaymentsRouter, createReceiptsRouter } from './modules/receipts/routes.js';
+import {
+  createInvitationsRouter,
+  createMePassRouter,
+  createPublicGuestRouter,
+} from './modules/guests/routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -106,6 +111,15 @@ export function createApp(options: CreateAppOptions): Express {
   );
   apiRouter.use('/receipts', createReceiptsRouter(prisma, events, env.RECEIPT_SECRET));
   apiRouter.use('/payments', createPaymentsRouter(prisma, events, env.RECEIPT_SECRET));
+
+  const guestConfig = {
+    passPrivateKey: env.PASS_PRIVATE_KEY,
+    festStartDate: env.FEST_START_DATE,
+    festEndDate: env.FEST_END_DATE,
+  };
+  apiRouter.use('/invitations', createInvitationsRouter(prisma, events, guestConfig));
+  apiRouter.use('/guest', createPublicGuestRouter(prisma, events, guestConfig));
+  apiRouter.use('/me', createMePassRouter(prisma, events, guestConfig));
 
   // Test-only permission routes — strictly gated so they NEVER ship in dev or production
   if (enableTestPermissionRoutes === true && env.NODE_ENV === 'test') {

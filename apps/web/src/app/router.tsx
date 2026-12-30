@@ -11,11 +11,14 @@ const RegisterPage = React.lazy(() => import('@/features/auth/RegisterPage'));
 const ForbiddenPage = React.lazy(() => import('@/features/errors/ForbiddenPage'));
 const NotFoundPage = React.lazy(() => import('@/features/errors/NotFoundPage'));
 const GatePage = React.lazy(() => import('@/features/gate/GatePage'));
+const GuestPortalPage = React.lazy(() => import('@/features/guests/GuestPortalPage'));
+const GuestsManagePage = React.lazy(() => import('@/features/guests/GuestsManagePage'));
 
 const StudentLayout = React.lazy(() => import('@/layouts/StudentLayout'));
 const StudentHomePage = React.lazy(() => import('@/features/student/StudentHomePage'));
 const StudentScanPage = React.lazy(() => import('@/features/student/StudentScanPage'));
 const StudentWalletPage = React.lazy(() => import('@/features/student/StudentWalletPage'));
+const StudentPassPage = React.lazy(() => import('@/features/student/StudentPassPage'));
 
 const VendorLayout = React.lazy(() => import('@/layouts/VendorLayout'));
 const VendorChargePage = React.lazy(() => import('@/features/vendor/VendorChargePage'));
@@ -46,6 +49,7 @@ export function AppRouter() {
           <Route path="/" element={<RoleHomeRedirect />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/guest/:linkToken" element={<GuestPortalPage />} />
           <Route path="/403" element={<ForbiddenPage />} />
 
           {/* Student area */}
@@ -61,7 +65,7 @@ export function AppRouter() {
             <Route path="events" element={<NotAvailablePage title="Events" section="Student" />} />
             <Route path="scan" element={<StudentScanPage />} />
             <Route path="wallet" element={<StudentWalletPage />} />
-            <Route path="pass" element={<NotAvailablePage title="Fest Pass" section="Student" />} />
+            <Route path="pass" element={<StudentPassPage />} />
           </Route>
 
           {/* Vendor area */}
@@ -90,7 +94,7 @@ export function AppRouter() {
             <Route path="availability" element={<ClubAvailabilityPage />} />
             <Route path="bookings" element={<ClubBookingsPage />} />
             <Route path="events" element={<NotAvailablePage title="Club Events" section="Club" />} />
-            <Route path="guests" element={<NotAvailablePage title="Guests & Performers" section="Club" />} />
+            <Route path="guests" element={<GuestsManagePage />} />
           </Route>
 
           {/* Admin area */}
@@ -105,6 +109,7 @@ export function AppRouter() {
             <Route index element={<AdminHomePage />} />
             <Route path="approvals" element={<AdminApprovalsPage />} />
             <Route path="venues" element={<NotAvailablePage title="Venues" section="Admin" />} />
+            <Route path="guests" element={<GuestsManagePage />} />
             <Route path="users" element={<AdminUsersPage />} />
             <Route path="audit" element={<NotAvailablePage title="Audit Log" section="Admin" />} />
             <Route path="prooflab" element={<NotAvailablePage title="Proof Lab" section="Admin" />} />

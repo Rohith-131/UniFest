@@ -1,4 +1,5 @@
 import type {
+  AdminDashboardData,
   AdminUserItem,
   AdminUserListQuery,
   ApiErrorBody,
@@ -9,20 +10,30 @@ import type {
   BookingItem,
   BookingListQuery,
   BusyBlock,
+  CheckinAdmittedResult,
+  CheckinItem,
+  CheckinListQuery,
   ConfirmTopupInput,
   CreateBookingInput,
+  CreateCheckinInput,
+  CreateInvitationInput,
   CreatePaymentRequestInput,
   CreateTopupInput,
+  InvitationItem,
   LoginInput,
+  PassDto,
   PaymentRequestItem,
   PublicConfig,
+  PublicGuestInvitationView,
   RegisterInput,
   ResolvedPaymentRequest,
   ResolvePaymentRequestInput,
+  RespondInvitationInput,
   ReversedPaymentResult,
   ReversePaymentInput,
   TopupIntentItem,
   UpdateGatePermissionInput,
+  UpdateItineraryInput,
   UpdateUserStatusInput,
   VenueItem,
   VerifiedReceiptResult,
@@ -273,6 +284,83 @@ export const api = {
       method: 'POST',
       headers: { 'Idempotency-Key': idempotencyKey },
       body: JSON.stringify(input),
+    });
+  },
+
+  // Slice 3 Part A: Guests, Invitations & Passes
+  listInvitations(): Promise<{ invitations: InvitationItem[] }> {
+    return request<{ invitations: InvitationItem[] }>('/api/invitations', { method: 'GET' });
+  },
+  createInvitation(
+    input: CreateInvitationInput
+  ): Promise<{ invitation: InvitationItem; linkToken: string; invitePath: string }> {
+    return request<{ invitation: InvitationItem; linkToken: string; invitePath: string }>(
+      '/api/invitations',
+      { method: 'POST', body: JSON.stringify(input) }
+    );
+  },
+  resendInvitation(
+    id: string
+  ): Promise<{ invitation: InvitationItem; linkToken: string; invitePath: string }> {
+    return request<{ invitation: InvitationItem; linkToken: string; invitePath: string }>(
+      `/api/invitations/${id}/resend`,
+      { method: 'POST', body: JSON.stringify({}) }
+    );
+  },
+  revokeInvitation(id: string): Promise<{ invitation: InvitationItem }> {
+    return request<{ invitation: InvitationItem }>(`/api/invitations/${id}/revoke`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+  updateItinerary(id: string, input: UpdateItineraryInput): Promise<{ invitation: InvitationItem }> {
+    return request<{ invitation: InvitationItem }>(`/api/invitations/${id}/itinerary`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    });
+  },
+  getPublicGuestInvitation(linkToken: string): Promise<{ invitation: PublicGuestInvitationView }> {
+    return request<{ invitation: PublicGuestInvitationView }>(
+      `/api/guest/${encodeURIComponent(linkToken)}`,
+      { method: 'GET' }
+    );
+  },
+  respondPublicGuestInvitation(
+    linkToken: string,
+    input: RespondInvitationInput
+  ): Promise<{ invitation: PublicGuestInvitationView }> {
+    return request<{ invitation: PublicGuestInvitationView }>(
+      `/api/guest/${encodeURIComponent(linkToken)}/respond`,
+      { method: 'POST', body: JSON.stringify(input) }
+    );
+  },
+  getMyPass(): Promise<{ pass: PassDto }> {
+    return request<{ pass: PassDto }>('/api/me/pass', { method: 'GET' });
+  },
+
+  // Slice 3 Part B: Gate Check-in
+  submitCheckin(input: CreateCheckinInput): Promise<CheckinAdmittedResult> {
+    return request<CheckinAdmittedResult>('/api/checkins', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+  listCheckins(query: CheckinListQuery = {}): Promise<{ day: string; checkins: CheckinItem[] }> {
+    const params = new URLSearchParams();
+    if (query.day) params.set('day', query.day);
+    if (query.gate) params.set('gate', query.gate);
+    const qs = params.toString();
+    return request<{ day: string; checkins: CheckinItem[] }>(
+      `/api/checkins${qs ? `?${qs}` : ''}`,
+      { method: 'GET' }
+    );
+  },
+
+  // Slice 3 Part C: Admin Dashboard
+  getAdminDashboard(day?: string): Promise<{ dashboard: AdminDashboardData }> {
+    const qs = day ? `?day=${encodeURIComponent(day)}` : '';
+    return request<{ dashboard: AdminDashboardData }>(`/api/admin/dashboard${qs}`, {
+      method: 'GET',
     });
   },
 };

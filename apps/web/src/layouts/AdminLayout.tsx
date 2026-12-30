@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   ShieldCheck,
+  Sparkles,
   Users,
   X,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ const ADMIN_NAV = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/admin/approvals', label: 'Approvals', icon: CheckSquare, end: false },
   { to: '/admin/venues', label: 'Venues', icon: Building2, end: false },
+  { to: '/admin/guests', label: 'Guests', icon: Sparkles, end: false },
   { to: '/admin/users', label: 'Users', icon: Users, end: false },
   { to: '/admin/audit', label: 'Audit', icon: FileSearch, end: false },
   { to: '/admin/prooflab', label: 'Proof Lab', icon: FlaskConical, end: false },

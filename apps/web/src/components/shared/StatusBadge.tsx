@@ -10,7 +10,11 @@ export type BadgeStatus =
   | 'reversed'
   | 'collected'
   | 'created'
-  | 'failed';
+  | 'failed'
+  | 'sent'
+  | 'accepted'
+  | 'declined'
+  | 'revoked';
 
 const STATUS_META: Record<
   BadgeStatus,
@@ -75,6 +79,26 @@ const STATUS_META: Record<
     label: 'Gate Access',
     className: 'bg-primary-soft text-primary border-primary/20',
     Icon: ShieldAlert,
+  },
+  sent: {
+    label: 'Invited',
+    className: 'bg-warning-soft text-warning border-warning/20',
+    Icon: Clock,
+  },
+  accepted: {
+    label: 'Accepted',
+    className: 'bg-success-soft text-success border-success/20',
+    Icon: CheckCircle2,
+  },
+  declined: {
+    label: 'Declined',
+    className: 'bg-bg text-muted border-border',
+    Icon: XCircle,
+  },
+  revoked: {
+    label: 'Revoked',
+    className: 'bg-danger-soft text-danger border-danger/20',
+    Icon: XCircle,
   },
 };
 
