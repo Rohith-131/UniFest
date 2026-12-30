@@ -1,0 +1,56 @@
+import { CheckCircle2, Clock, ShieldAlert, Snowflake, XCircle } from 'lucide-react';
+import type { UserStatus } from '@fest/shared';
+import { cn } from '@/lib/cn';
+
+const STATUS_META: Record<
+  UserStatus | 'gate',
+  { label: string; className: string; Icon: typeof CheckCircle2 }
+> = {
+  active: {
+    label: 'Active',
+    className: 'bg-success-soft text-success border-success/20',
+    Icon: CheckCircle2,
+  },
+  pending: {
+    label: 'Pending',
+    className: 'bg-warning-soft text-warning border-warning/20',
+    Icon: Clock,
+  },
+  rejected: {
+    label: 'Rejected',
+    className: 'bg-danger-soft text-danger border-danger/20',
+    Icon: XCircle,
+  },
+  frozen: {
+    label: 'Frozen',
+    className: 'bg-danger-soft text-danger border-danger/20',
+    Icon: Snowflake,
+  },
+  gate: {
+    label: 'Gate Access',
+    className: 'bg-primary-soft text-primary border-primary/20',
+    Icon: ShieldAlert,
+  },
+};
+
+export function StatusBadge({
+  status,
+  className,
+}: {
+  status: UserStatus | 'gate';
+  className?: string;
+}) {
+  const { label, className: tone, Icon } = STATUS_META[status];
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium leading-none',
+        tone,
+        className
+      )}
+    >
+      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span>{label}</span>
+    </span>
+  );
+}

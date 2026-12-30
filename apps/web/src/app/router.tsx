@@ -1,0 +1,122 @@
+import * as React from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { PERMISSIONS, ROLE_HOME_PATH } from '@fest/shared';
+import { PageSkeleton } from '@/components/shared/Skeleton';
+import { NotAvailablePage } from '@/components/shared/NotAvailablePage';
+import { RequireAccess } from './guards';
+import { useAuth } from './providers';
+
+const LoginPage = React.lazy(() => import('@/features/auth/LoginPage'));
+const RegisterPage = React.lazy(() => import('@/features/auth/RegisterPage'));
+const ForbiddenPage = React.lazy(() => import('@/features/errors/ForbiddenPage'));
+const NotFoundPage = React.lazy(() => import('@/features/errors/NotFoundPage'));
+const GatePage = React.lazy(() => import('@/features/gate/GatePage'));
+
+const StudentLayout = React.lazy(() => import('@/layouts/StudentLayout'));
+const StudentHomePage = React.lazy(() => import('@/features/student/StudentHomePage'));
+
+const VendorLayout = React.lazy(() => import('@/layouts/VendorLayout'));
+const VendorHomePage = React.lazy(() => import('@/features/vendor/VendorHomePage'));
+
+const ClubLayout = React.lazy(() => import('@/layouts/ClubLayout'));
+const ClubHomePage = React.lazy(() => import('@/features/club/ClubHomePage'));
+
+const AdminLayout = React.lazy(() => import('@/layouts/AdminLayout'));
+const AdminHomePage = React.lazy(() => import('@/features/admin/AdminHomePage'));
+const AdminUsersPage = React.lazy(() => import('@/features/admin/AdminUsersPage'));
+
+function RoleHomeRedirect() {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return <PageSkeleton />;
+  if (!user || user.status !== 'active') return <Navigate to="/login" replace />;
+  return <Navigate to={ROLE_HOME_PATH[user.role]} replace />;
+}
+
+export function AppRouter() {
+  return (
+    <BrowserRouter>
+      <React.Suspense fallback={<PageSkeleton />}>
+        <Routes>
+          <Route path="/" element={<RoleHomeRedirect />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/403" element={<ForbiddenPage />} />
+
+          {/* Student area */}
+          <Route
+            path="/student"
+            element={
+              <RequireAccess role="student">
+                <StudentLayout />
+              </RequireAccess>
+            }
+          >
+            <Route index element={<StudentHomePage />} />
+            <Route path="events" element={<NotAvailablePage title="Events" section="Student" />} />
+            <Route path="scan" element={<NotAvailablePage title="Scan to Pay" section="Student" />} />
+            <Route path="wallet" element={<NotAvailablePage title="Wallet" section="Student" />} />
+            <Route path="pass" element={<NotAvailablePage title="Fest Pass" section="Student" />} />
+          </Route>
+
+          {/* Vendor area */}
+          <Route
+            path="/vendor"
+            element={
+              <RequireAccess role="vendor">
+                <VendorLayout />
+              </RequireAccess>
+            }
+          >
+            <Route index element={<VendorHomePage />} />
+            <Route path="sales" element={<NotAvailablePage title="Sales & Receipts" section="Vendor" />} />
+          </Route>
+
+          {/* Club area */}
+          <Route
+            path="/club"
+            element={
+              <RequireAccess role="club">
+                <ClubLayout />
+              </RequireAccess>
+            }
+          >
+            <Route index element={<ClubHomePage />} />
+            <Route path="availability" element={<NotAvailablePage title="Venue Availability" section="Club" />} />
+            <Route path="bookings" element={<NotAvailablePage title="Bookings" section="Club" />} />
+            <Route path="events" element={<NotAvailablePage title="Club Events" section="Club" />} />
+            <Route path="guests" element={<NotAvailablePage title="Guests & Performers" section="Club" />} />
+          </Route>
+
+          {/* Admin area */}
+          <Route
+            path="/admin"
+            element={
+              <RequireAccess role="admin">
+                <AdminLayout />
+              </RequireAccess>
+            }
+          >
+            <Route index element={<AdminHomePage />} />
+            <Route path="approvals" element={<NotAvailablePage title="Booking Approvals" section="Admin" />} />
+            <Route path="venues" element={<NotAvailablePage title="Venues" section="Admin" />} />
+            <Route path="users" element={<AdminUsersPage />} />
+            <Route path="audit" element={<NotAvailablePage title="Audit Log" section="Admin" />} />
+            <Route path="prooflab" element={<NotAvailablePage title="Proof Lab" section="Admin" />} />
+          </Route>
+
+          {/* Permission-based Gate screen (not a role) */}
+          <Route
+            path="/gate"
+            element={
+              <RequireAccess permission={PERMISSIONS.CHECKIN_SCAN}>
+                <GatePage />
+              </RequireAccess>
+            }
+          />
+
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </React.Suspense>
+    </BrowserRouter>
+  );
+}
