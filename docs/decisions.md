@@ -1,0 +1,37 @@
+# Architectural & Engineering Decisions (Slice 1)
+
+## 1. Missing `docs/architecture.md`
+- `docs/architecture.md` was not present in the repository at the start of Slice 1.
+- Per instructions, implementation proceeded directly from the Slice 1 prompt specification. All schema tables (26), constraints, permissions (18 codes), API endpoints, security controls, and frontend layouts strictly match the prompt.
+
+## 2. Exact Pinned Dependency Versions & Prisma 6
+- All workspace dependencies are pinned to exact versions (no `^` or `~`).
+- Selected `prisma@6.19.3` and `@prisma/client@6.19.3` (rather than Prisma 7/8) because Prisma 6 supports standard `datasource db { url = env("DATABASE_URL") }` directly with `migrate deploy` across multiple databases (`fest`, `prooflab`, `fest_test`) without requiring separate driver-adapter boilerplate.
+- Selected `typescript@5.9.3`, `eslint@9.39.5`, `zod@3.25.76`, `vite@6.4.6`, `vitest@3.2.7`, and `express@5.3.0` for verified peer-dependency compatibility.
+
+## 3. Password Hashing on Node 24
+- Tested `argon2@0.45.3` directly on Node `v24.18.0` (Windows). Prebuilt binaries loaded cleanly and verified `$argon2id$` hashes, so no fallback library was needed.
+- Configured argon2id parameters: `memoryCost: 65536` (64 MiB), `timeCost: 3`, `parallelism: 1`.
+
+## 4. Hand-Edited Initial SQL Migration
+- Prisma cannot express PostgreSQL extensions (`btree_gist`, `citext`), GiST exclusion constraints, `CHECK` constraints, partial unique indexes, or triggers in `schema.prisma`.
+- Generated the base SQL from `schema.prisma` using `prisma migrate diff --from-empty --to-schema-datamodel`, then hand-edited `apps/api/prisma/migrations/20261230000000_init/migration.sql` to prepend extensions and append all `CHECK` constraints, `bookings_no_overlapping_approved_excl`, `wallets_system_singleton_idx`, `proof_runs_single_running_idx`, immutability triggers (`ledger_transactions`, `ledger_entries`, `audit_logs`), and deferred zero-sum constraint triggers (`ledger_transactions`, `ledger_entries`).
+- `prisma db push` is never used.
+
+## 5. Deferred Zero-Sum Ledger Trigger Coverage
+- Attached the `DEFERRABLE INITIALLY DEFERRED` constraint trigger to **both** `ledger_transactions` and `ledger_entries` on `AFTER INSERT`, requiring `COUNT(*) >= 2` and `SUM(amount) = 0` per `transaction_id` at commit time. This prevents both unbalanced entries and orphan transactions with zero entries.
+
+## 6. Authentication & Registration Details
+- Session cookie name is `fest_session` (`HttpOnly`, `SameSite=Lax`, `Secure` when `NODE_ENV=production`, `Path=/`, 24-hour TTL). Only the SHA-256 hash of the 256-bit random token is stored in `sessions.token_hash`.
+- Self-registering as `student` creates an `active` user + `user` wallet + initial session in one transaction. Self-registering as `club` or `vendor` creates a `pending` user + club/vendor record (+ `vendor` wallet for vendor) in one transaction with **no session**.
+- Dummy argon2id verification runs when an email is not found during login to reduce timing discrepancies between invalid email and invalid password.
+
+## 7. Optional Docker Compose Untested
+- `docker-compose.yml` and `docker/init-dbs.sql` are provided as an optional setup path for PostgreSQL (`fest`, `prooflab`, `fest_test`). Docker is not installed on this workstation, so `docker-compose.yml` is marked untested; local PostgreSQL 17 on port 5432 is used for all verification.
+
+## 8. Test Database Isolation
+- Automated tests (`apps/api/tests/helpers/test-db.ts`) require `TEST_DATABASE_URL` and refuse to run unless its database pathname is `/fest_test`, guaranteeing `fest` and `prooflab` are never modified by test runs.
+
+## 9. Windows Path Handling & Express 5 Route Syntax
+- `apps/api/prisma/migrate-all.ts` invokes `process.execPath` directly on `node_modules/prisma/build/index.js` (no shell) so workspace paths containing spaces on Windows work reliably. It applies `prisma migrate deploy` to `fest`, `prooflab`, and (when set) `fest_test`.
+- Test-only permission routes in `apps/api/src/app.ts` replace `:` with `/` (e.g., `/api/__test/permissions/wallet/read`) because Express 5 (`path-to-regexp` v8) interprets `:read` as a route parameter. These routes are strictly gated on `enableTestPermissionRoutes === true && env.NODE_ENV === 'test'` and verified to return `404` in production.
