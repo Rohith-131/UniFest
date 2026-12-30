@@ -1,0 +1,132 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express, { Router, type Express } from 'express';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import type { PrismaClient } from '@prisma/client';
+import { ALL_PERMISSIONS, type PublicConfig } from '@fest/shared';
+import type { AppEnv } from './config/env.js';
+import { AppError } from './lib/errors.js';
+import { createRequireAuth, requirePermission } from './middleware/auth.js';
+import { errorHandler } from './middleware/error-handler.js';
+import { createOriginGuard } from './middleware/origin.js';
+import { createAuthRouter } from './modules/auth/routes.js';
+import { createAdminRouter } from './modules/admin/routes.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+export interface CreateAppOptions {
+  prisma: PrismaClient;
+  env: AppEnv;
+  loginRateLimitMax?: number;
+  enableTestPermissionRoutes?: boolean;
+}
+
+const DEMO_CONFIG_ACCOUNTS: NonNullable<PublicConfig['demoAccounts']> = [
+  { role: 'student', email: 'student1@fest.test', label: 'Student (Gate)', status: 'active', note: 'Has gate grant' },
+  { role: 'student', email: 'student2@fest.test', label: 'Student', status: 'active' },
+  { role: 'club', email: 'club1@fest.test', label: 'Club', status: 'active' },
+  { role: 'vendor', email: 'vendor1@fest.test', label: 'Vendor', status: 'active' },
+  { role: 'vendor', email: 'vendor3@fest.test', label: 'Pending Vendor', status: 'pending' },
+  { role: 'admin', email: 'admin@fest.test', label: 'Admin', status: 'active' },
+];
+
+export function createApp(options: CreateAppOptions): Express {
+  const { prisma, env, loginRateLimitMax, enableTestPermissionRoutes } = options;
+  const app = express();
+
+  app.disable('x-powered-by');
+  app.set('json replacer', (_key: string, value: unknown) =>
+    typeof value === 'bigint' ? value.toString() : value
+  );
+
+  app.use(
+    helmet({
+      contentSecurityPolicy:
+        env.NODE_ENV === 'production'
+          ? {
+              directives: {
+                defaultSrc: ["'self'"],
+                scriptSrc: ["'self'"],
+                styleSrc: ["'self'", "'unsafe-inline'"],
+                imgSrc: ["'self'", 'data:'],
+                fontSrc: ["'self'", 'data:'],
+                connectSrc: ["'self'"],
+              },
+            }
+          : false,
+    })
+  );
+
+  app.use(cookieParser());
+  app.use(express.json({ limit: '64kb' }));
+
+  // API router with origin protection on state-changing requests
+  const apiRouter = Router();
+  apiRouter.use(createOriginGuard(env.APP_ORIGIN));
+
+  apiRouter.get('/health', (_req, res) => {
+    res.status(200).json({ data: { status: 'ok' } });
+  });
+
+  apiRouter.get('/config', (_req, res) => {
+    const config: PublicConfig = env.DEMO_MODE
+      ? { demoMode: true, demoAccounts: DEMO_CONFIG_ACCOUNTS }
+      : { demoMode: false };
+    res.status(200).json({ data: config });
+  });
+
+  apiRouter.use('/auth', createAuthRouter({ prisma, env, loginRateLimitMax }));
+  apiRouter.use('/admin', createAdminRouter(prisma));
+
+  // Test-only permission routes — strictly gated so they NEVER ship in dev or production
+  if (enableTestPermissionRoutes === true && env.NODE_ENV === 'test') {
+    const testPermRouter = Router();
+    const requireAuth = createRequireAuth(prisma);
+    for (const permissionCode of ALL_PERMISSIONS) {
+      testPermRouter.get(
+        `/${permissionCode}`,
+        requireAuth,
+        requirePermission(permissionCode),
+        (req, res) => {
+          res.status(200).json({
+            data: {
+              permission: permissionCode,
+              userId: req.auth!.user.id,
+            },
+          });
+        }
+      );
+    }
+    apiRouter.use('/__test/permissions', testPermRouter);
+  }
+
+  // Catch unmatched /api routes as structured JSON 404
+  apiRouter.use((_req, _res, next) => {
+    next(new AppError(404, 'NOT_FOUND', 'API endpoint not found'));
+  });
+
+  app.use('/api', apiRouter);
+
+  // In production, Express serves the built React app on one origin
+  if (env.NODE_ENV === 'production') {
+    const webDistPath = path.resolve(__dirname, '../../web/dist');
+    const indexHtmlPath = path.join(webDistPath, 'index.html');
+    if (fs.existsSync(indexHtmlPath)) {
+      app.use(express.static(webDistPath));
+      app.use((req, res, next) => {
+        if (req.method !== 'GET' || req.path.startsWith('/api')) {
+          next();
+          return;
+        }
+        res.sendFile(indexHtmlPath);
+      });
+    }
+  }
+
+  app.use(errorHandler);
+
+  return app;
+}
