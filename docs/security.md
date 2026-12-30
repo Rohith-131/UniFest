@@ -17,8 +17,25 @@
 ## Request & Transport Hardening
 - **Origin enforcement**: All state-changing API requests (`POST`, `PUT`, `PATCH`, `DELETE`) reject mismatched `Origin`, `Referer`, or cross-site `Sec-Fetch-Site` headers with `403 ORIGIN_NOT_ALLOWED`.
 - **Rate limiting**: Failed login attempts are rate-limited (`429 RATE_LIMITED`) via `express-rate-limit` (`skipSuccessfulRequests: true`).
-- **Headers & payloads**: `helmet` security headers (including CSP in production), `x-powered-by` disabled, JSON request body limit capped at `64kb`.
+- **Headers & payloads**: `helmet` security headers (including CSP in production), `x-powered-by` disabled, `app.set('trust proxy', 1)` for single hosting proxy (`Secure` cookies & accurate client IPs for rate limiting), JSON request body limit capped at `64kb`.
 - **Secret hygiene**: Environment variables validated at startup with Zod (including Ed25519 key parsing). `.env` is gitignored. Structured logger redacts sensitive keys (`password`, `token`, `cookie`, secrets).
+
+## Slice 2: Booking, Wallet, Payment Request QR & Receipt Verification Security
+- **Signed HMAC-SHA256 Tokens**:
+  - Payment request tokens (`PAY_SECRET`) encode `{ v: 1, typ: "payreq", rid, exp }` (`120s` TTL).
+  - Receipt tokens (`RECEIPT_SECRET`) encode `{ v: 1, typ: "receipt", txnId, vendorId, amount }`.
+  - Both verify signature with `crypto.timingSafeEqual`, reject mismatched `typ` or `v`, and always treat database rows as the authoritative source of stall, amount, and status.
+- **Explicit Student Authorisation**: Vendors can only create or cancel payment requests (`payment:request`). Only an authenticated active student (`payment:authorise`) can debit their wallet by authorising a specific request with `expectedAmount`.
+- **Concurrency & Double-Entry Integrity**:
+  - READ COMMITTED transactions with up to 3 retries on PostgreSQL `40P01` (deadlock) and `40001` (serialization failure).
+  - Wallets are always locked in ascending UUID order (`ORDER BY id ASC FOR UPDATE`) to eliminate deadlocks.
+  - Non-system wallet debits use conditional `UPDATE ... WHERE balance >= amount`, rolling back the entire transaction (leaving `payment_requests` pending) on insufficient funds.
+  - `POST /api/receipts/verify` and `POST /api/payments/:id/reverse` lock the exact same `payment_requests` row (`FOR UPDATE`), ensuring single-use collection (`WHERE collected_at IS NULL`) and preventing receipt verification after a reversal.
+  - Mandatory `Idempotency-Key` (UUID) on top-up confirmation, payment authorisation, and payment reversal: same key + same canonical request hash returns the original result/receipt; same key + different request returns `409 IDEMPOTENCY_CONFLICT`.
+- **Ownership & Privacy**:
+  - Cross-owner reads/mutations on bookings, top-up intents, payment requests, and reversals return `404` rather than disclosing existence.
+  - Venue availability returns only approved busy intervals (`startsAt`, `endsAt`) so clubs never see another club's booking details.
+  - Vendor self-reversal is restricted to 15 minutes from payment time; admin reversal has no window limit; single reversal enforced by unique `reverses_id`.
 
 ## Database-Level Invariants
 - Append-only protection via `BEFORE UPDATE OR DELETE` triggers on `ledger_transactions`, `ledger_entries`, and `audit_logs`.

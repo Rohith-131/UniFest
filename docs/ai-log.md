@@ -143,3 +143,86 @@ Never claim something works unless you ran it.
 - **Automated Test Suite (`npm test` on `fest_test`)**: PASS — 3/3 test files, 18/18 tests passed (`env-and-crypto.test.ts` 3/3, `db-constraints.test.ts` 6/6, `auth-and-rbac.test.ts` 9/9).
 - **Static Checks & Production Build**: PASS — `npm run typecheck` (0 errors), `npm run lint` (0 errors, 0 warnings), `npm run build` (all 3 workspaces built cleanly).
 - **Production Server & Live Browser Verification (`http://localhost:3001`)**: PASS — Express served both React SPA and `/api`; verified Login + demo chips (fills email only), Vendor pending registration + Student active registration, login/layout/cross-role 403/logout for Student (`student1` + `/gate`), Club, Vendor, and Admin, Admin Users filtering + approval + gate grant with confirmation modals, 404 page, `360x780` mobile & `1280x800` desktop layouts with zero horizontal overflow, 0 browser console errors, and 0 uncaught page errors.
+
+
+---
+
+# AI Engineering Log — Slice 2 (DADU Hackathon)
+
+## 1. Slice 2 Prompt (Verbatim)
+
+```text
+Slice 1 is accepted. Build Slice 2: room booking, wallet and both QR flows, end to end (API + UI). Follow the Prompt 1 rules, the existing schema and design tokens. If docs/architecture.md now exists, read it and report real conflicts only. Give a short plan, then proceed without waiting. Time is very short: work in the order below, keep tests passing and commit after each part.
+
+GENERAL
+- Services take the database client and event publisher as parameters (Proof Lab will reuse them against PROOF_DATABASE_URL).
+- READ COMMITTED transactions, row locks and conditional updates. Retry 40P01/40001 up to 3 times. Set Prisma pool and transaction timeouts to cope with 50 concurrent calls.
+- Zod validation, permission plus ownership checks (another owner's record returns 404), audit rows inside the transaction. Owner IDs come from the session.
+- Money is integer paise; show as ₹. Never show success before the server confirms. Use polling, not SSE, in this slice.
+- Payments, top-up confirmation and reversal require an Idempotency-Key header (UUID). Same key and same request returns the original result; same key and different request returns 409.
+
+PART A: BOOKING
+- GET /api/venues; GET /api/venues/:id/availability (approved busy blocks; clubs see no other club's details).
+- POST /api/bookings (club): purpose, venue, start, end, headcount, required facilities, requirements. Future, 30 min to 12 h, headcount within capacity, facilities available, no approved overlap. Several pending requests may overlap.
+- GET /api/bookings (club: own; admin: all); POST /api/bookings/:id/approve and /reject (admin, reject needs a note); /cancel (owner club or admin).
+- Approval locks the booking, requires pending, and relies on the exclusion constraint. Map 23P01 to 409 BOOKING_CONFLICT.
+- UI: club availability (day view), request form, my bookings; admin approvals with clash warning. Enter and show times in Asia/Kolkata, store UTC.
+
+PART B: WALLET
+- GET /api/wallet, /api/wallet/transactions, POST /api/wallet/topups and /topups/:id/confirm (mock gateway with success or fail, ₹10 to ₹5,000).
+- Ledger: every movement is one ledger_transaction with two entries summing to zero and correct balance_after. Top-up moves money from the system wallet. Lock wallets in ID order. Debit with WHERE balance >= amount.
+
+PART C: PAYMENT REQUEST QR
+- POST /api/payment-requests (active vendor, ₹1 to ₹2,000, create_key): cancels that vendor's previous pending request; returns a token, an 8-character random short code (unambiguous alphabet) and a 120 s expiry.
+- Token: base64url(payload).base64url(HMAC-SHA256) with PAY_SECRET, payload {v, typ:"payreq", rid, exp}. Compare with timingSafeEqual.
+- POST /api/payment-requests/resolve (student): token or short code -> stall, location, amount, expiry, all from the database.
+- POST /api/payment-requests/:id/authorise (student): token or short code plus expectedAmount. In ONE transaction: check both users active; insert the ledger transaction with ON CONFLICT on the idempotency key; claim the request with a conditional UPDATE (pending, unexpired, amount matches); lock wallets; debit; credit; entries; audit. Insufficient funds rolls everything back and the request stays pending.
+- GET /api/payment-requests/:id (owning vendor or payer); POST /:id/cancel (vendor, pending only).
+- The vendor has no way to debit a student without that student's authorisation.
+- UI: vendor keypad, QR with countdown and short code, result screen with payer name (poll every 2 s). Student camera scan with "Enter code instead", authorise screen with stall, amount, balance after, Pay and Cancel.
+
+PART D: RECEIPT VERIFICATION QR
+- After payment the payer gets a receipt token signed with RECEIPT_SECRET: {v, typ:"receipt", txnId, vendorId, amount}, shown as a QR.
+- POST /api/receipts/verify (vendor): accepts the token, or the payment's short code as fallback. Check signature and type (for tokens), own stall, transaction and amount against the database. Lock the payment_requests row, reject if reversed, then set collected_at only WHERE collected_at IS NULL. A second attempt returns "already collected" with the time.
+- POST /api/payments/:id/reverse: owning vendor within 15 minutes, or admin. Lock the same payment_requests row first, then wallets. One reversal only; vendor must hold the amount.
+- UI: student receipt and history; vendor verify scanner and sales list with refund confirmation.
+- Use qrcode and html5-qrcode (pinned). Handle camera denied or unavailable.
+
+SEED
+Extend the seed through these services, only when no such data exists, with dates relative to today: approved, pending, rejected and two clashing pending bookings; student top-ups (student2 low balance); about 15 payments and one reversal. demo:reset must rebuild it all.
+
+TESTS (on fest_test, real concurrency; assert exact counts)
+1. 20 overlapping pending bookings approved in parallel: exactly 1 succeeds.
+2. 20 students authorise one request: exactly 1 payment.
+3. Balance ₹100, 20 requests of ₹100 from several vendors (insert them directly): exactly 1 succeeds, balance 0.
+4. Same idempotency key 20 times: 1 transaction, identical receipts.
+5. Cancel versus authorise, and receipt verify versus reversal, run in parallel: never both inconsistent outcomes. A verified-then-reversed order is allowed; verification after reversal must fail.
+6. 20 parallel receipt verifications: exactly 1 collects.
+7. Forged, expired, wrong-type and wrong-stall tokens rejected; ownership and role checks for every new endpoint.
+After each test: entries sum to zero, balances match the ledger, no negative student or vendor wallet, no overlapping approved bookings.
+
+ALSO
+Set Express "trust proxy" correctly for a single hosting proxy so Secure cookies and rate limits work when deployed. Update README, docs/security.md, docs/decisions.md and docs/ai-log.md (include this prompt and any follow-up messages; never include secrets). Browser-test the full flows as club, admin, vendor and student.
+
+Then give the same kind of final report with actual test output, state clearly anything not verified (including phone camera scanning), and stop.
+```
+
+---
+
+## 2. Slice 2 Plan Followed
+
+1. **Shared & Core Concurrency Infrastructure**: Verified `docs/architecture.md` remains absent, pinned `qrcode@1.5.4`, `@types/qrcode@1.5.6`, and `html5-qrcode@2.3.9`, added Slice 2 Zod schemas/DTOs/paise formatters in `@fest/shared`, tuned Prisma pool (`connection_limit=30&pool_timeout=30`), built `withRetryTx` (`READ COMMITTED`, 3x retry on `40P01`/`40001`, 20s wait / 30s timeout), HMAC-SHA256 token signing/verification with `timingSafeEqual`, unambiguous 8-char short codes, `Idempotency-Key` UUID middleware, and Express `app.set('trust proxy', 1)`.
+2. **Part A (Booking)**: Implemented `modules/bookings` (venues, private busy blocks, club requests, admin approve/reject with `23P01 -> 409 BOOKING_CONFLICT`, owner/admin cancel with 404 cross-owner isolation), Asia/Kolkata UI (`ClubAvailabilityPage`, `ClubBookingsPage`, `AdminApprovalsPage` with clash warnings), and 20-way booking approval concurrency test. Committed (`7c3f747`).
+3. **Part B (Wallet)**: Implemented `modules/wallet` (double-entry ledger helper, ascending UUID wallet locking, conditional `WHERE balance >= amount` debits, idempotent mock gateway top-ups ₹10–₹5,000), `QrCodeCanvas`/`QrScannerBox` shared components, `StudentWalletPage` (with receipt QR history modal), and wallet/invariant tests. Committed (`f249451`).
+4. **Part C (Payment Request QR)**: Implemented `modules/payments` (create canceling prior pending request, 8-char short code, 120s expiry, signed `payreq` token, DB-authoritative resolve, atomic single-transaction authorise with `ON CONFLICT` idempotency + conditional claim + insufficient-funds rollback, owner/payer GET, vendor cancel), `VendorChargePage` (keypad, live QR + 120s countdown, 2s polling, paid result screen with payer name), and `StudentScanPage` (camera scan + manual code fallback + explicit authorise screen + signed Receipt QR). Committed (`4666e99`).
+5. **Part D (Receipt Verification QR & Reversal)**: Implemented `modules/receipts` (`POST /api/receipts/verify` locking `payment_requests`, rejecting reversed, atomic `WHERE collected_at IS NULL` single-use collection; `POST /api/payments/:id/reverse` locking the same `payment_requests` row first then wallets, 15-min vendor window / admin override, single reversal, vendor balance check) and `VendorSalesPage` (verify scanner/code fallback + sales list + refund modal). Committed (`640f728`).
+6. **Extended Seed, Full Concurrency Suite & Live Browser Verification**: Extended `seed.ts` & `demo-reset.ts` via `seed-slice2.ts` calling real services (5 bookings including 2 clashing pending, 2 student top-ups with `student2` low balance ₹50, 15 payments, 1 reversal), added all 7 concurrency & token security tests on `fest_test` with post-test DB invariant assertions (`e56b236`), ran live browser E2E checks across Club/Admin/Vendor/Student (catching and fixing the `api.ts` header merge bug and `AdminApprovalsPage.tsx` toast typo), and updated documentation.
+
+---
+
+## 3. Slice 2 Final Verification Summary
+
+- **Automated Test Suite (`npm test` on `fest_test`)**: PASS — 7/7 test files, 28/28 tests passed, including all 6 real 20-way concurrency tests, token forgery/expiry/type/stall tests, ownership 404s, RBAC, and post-test DB invariant checks.
+- **Static Checks & Build**: PASS — `npm run typecheck` (0 errors), `npm run lint` (0 errors, 0 warnings), `npm run build` (all 3 workspaces built cleanly).
+- **Seed & Reset (`fest`)**: PASS — `npm run demo:reset` rebuilt Slice 1 + Slice 2 data through services; subsequent `npm run db:seed` skipped cleanly without duplicates.
+- **Browser E2E Verification (`http://localhost:3001`, production single-origin server)**: PASS — Verified Club availability/booking, Admin clash warning + approve/reject, Vendor keypad + QR + short code (`HUQ59XDW`), Student wallet top-up (`₹50 -> ₹150`), Student short-code resolve + explicit authorise (`₹150 -> ₹100`) + signed Receipt QR, Vendor single-use receipt verify + duplicate 409 rejection + refund (`Reversed` badge), 0 console errors, 0 uncaught page errors. Physical phone camera scanning could not be exercised in headless/desktop webview (manual short-code fallback and camera-unavailable handling were verified).

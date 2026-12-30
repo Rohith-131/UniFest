@@ -2,7 +2,7 @@
 
 Modular-monolith PERN platform (PostgreSQL, Express, React, Node.js, TypeScript everywhere) for campus fest operations: authentication, role-based access control, venue bookings, events, wallet ledger, guest passes, check-in gates, audit logs, and Proof Lab.
 
-> **Current status**: Slice 1 (Foundation, 26-table database schema with DB-level invariants, server-side authentication & RBAC, Admin Users management, and role layouts).
+> **Current status**: Slice 1 & Slice 2 complete — foundation, 26-table database schema with DB-level invariants, server-side auth & RBAC, Admin Users, Room Booking (club availability/requests + admin approvals), Wallet & double-entry ledger, Payment Request QR, Receipt Verification QR, payment reversals, and concurrency test suite.
 
 ## Prerequisites
 
