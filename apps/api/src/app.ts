@@ -24,6 +24,7 @@ import {
   createPublicGuestRouter,
 } from './modules/guests/routes.js';
 import { createCheckinsRouter } from './modules/checkins/routes.js';
+import { createDashboardRouter } from './modules/dashboard/routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -100,6 +101,7 @@ export function createApp(options: CreateAppOptions): Express {
 
   apiRouter.use('/auth', createAuthRouter({ prisma, env, loginRateLimitMax }));
   apiRouter.use('/admin', createAdminRouter(prisma));
+  apiRouter.use('/admin', createDashboardRouter(prisma));
   apiRouter.use('/venues', createVenuesRouter(prisma, events));
   apiRouter.use('/bookings', createBookingsRouter(prisma, events));
   apiRouter.use('/wallet', createWalletRouter(prisma, events, env.RECEIPT_SECRET));
