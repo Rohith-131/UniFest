@@ -42,7 +42,13 @@ export default function AdminApprovalsPage() {
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ['bookings'] });
       qc.invalidateQueries({ queryKey: ['venue-availability'] });
-      pushToast({ tone: 'success', title: `Booking ${vars.action}d` });
+      const pastTense =
+        vars.action === 'approve'
+          ? 'approved'
+          : vars.action === 'reject'
+            ? 'rejected'
+            : 'cancelled';
+      pushToast({ tone: 'success', title: `Booking ${pastTense}` });
       closeModal();
     },
     onError: (err) => {

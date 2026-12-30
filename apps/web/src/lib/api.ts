@@ -46,13 +46,14 @@ export class ApiClientError extends Error {
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const { headers, ...restInit } = init ?? {};
   const response = await fetch(url, {
     credentials: 'include',
+    ...restInit,
     headers: {
       'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
+      ...(headers ?? {}),
     },
-    ...init,
   });
 
   const text = await response.text();
