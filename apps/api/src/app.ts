@@ -17,6 +17,7 @@ import { createAdminRouter } from './modules/admin/routes.js';
 import { createBookingsRouter, createVenuesRouter } from './modules/bookings/routes.js';
 import { createWalletRouter } from './modules/wallet/routes.js';
 import { createPaymentRequestsRouter } from './modules/payments/routes.js';
+import { createPaymentsRouter, createReceiptsRouter } from './modules/receipts/routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -103,6 +104,8 @@ export function createApp(options: CreateAppOptions): Express {
       receiptSecret: env.RECEIPT_SECRET,
     })
   );
+  apiRouter.use('/receipts', createReceiptsRouter(prisma, events, env.RECEIPT_SECRET));
+  apiRouter.use('/payments', createPaymentsRouter(prisma, events, env.RECEIPT_SECRET));
 
   // Test-only permission routes — strictly gated so they NEVER ship in dev or production
   if (enableTestPermissionRoutes === true && env.NODE_ENV === 'test') {
