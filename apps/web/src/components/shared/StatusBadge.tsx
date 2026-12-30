@@ -1,9 +1,19 @@
 import { CheckCircle2, Clock, ShieldAlert, Snowflake, XCircle } from 'lucide-react';
-import type { UserStatus } from '@fest/shared';
+import type { BookingStatus, UserStatus } from '@fest/shared';
 import { cn } from '@/lib/cn';
 
+export type BadgeStatus =
+  | UserStatus
+  | BookingStatus
+  | 'gate'
+  | 'paid'
+  | 'reversed'
+  | 'collected'
+  | 'created'
+  | 'failed';
+
 const STATUS_META: Record<
-  UserStatus | 'gate',
+  BadgeStatus,
   { label: string; className: string; Icon: typeof CheckCircle2 }
 > = {
   active: {
@@ -11,13 +21,48 @@ const STATUS_META: Record<
     className: 'bg-success-soft text-success border-success/20',
     Icon: CheckCircle2,
   },
+  approved: {
+    label: 'Approved',
+    className: 'bg-success-soft text-success border-success/20',
+    Icon: CheckCircle2,
+  },
+  paid: {
+    label: 'Paid',
+    className: 'bg-success-soft text-success border-success/20',
+    Icon: CheckCircle2,
+  },
+  collected: {
+    label: 'Collected',
+    className: 'bg-primary-soft text-primary border-primary/20',
+    Icon: CheckCircle2,
+  },
   pending: {
     label: 'Pending',
     className: 'bg-warning-soft text-warning border-warning/20',
     Icon: Clock,
   },
+  created: {
+    label: 'Created',
+    className: 'bg-warning-soft text-warning border-warning/20',
+    Icon: Clock,
+  },
   rejected: {
     label: 'Rejected',
+    className: 'bg-danger-soft text-danger border-danger/20',
+    Icon: XCircle,
+  },
+  cancelled: {
+    label: 'Cancelled',
+    className: 'bg-bg text-muted border-border',
+    Icon: XCircle,
+  },
+  failed: {
+    label: 'Failed',
+    className: 'bg-danger-soft text-danger border-danger/20',
+    Icon: XCircle,
+  },
+  reversed: {
+    label: 'Reversed',
     className: 'bg-danger-soft text-danger border-danger/20',
     Icon: XCircle,
   },
@@ -37,7 +82,7 @@ export function StatusBadge({
   status,
   className,
 }: {
-  status: UserStatus | 'gate';
+  status: BadgeStatus;
   className?: string;
 }) {
   const { label, className: tone, Icon } = STATUS_META[status];

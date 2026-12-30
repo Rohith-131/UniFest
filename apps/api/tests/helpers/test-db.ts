@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
 import { createApp, type CreateAppOptions } from '../../src/app.js';
 import { loadEnv, type AppEnv } from '../../src/config/env.js';
+import { withPoolParams } from '../../src/db/prisma.js';
 import { ALL_TABLES_FOR_TRUNCATE, seedDemoData } from '../../prisma/seed-lib.js';
 
 dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
@@ -25,7 +26,7 @@ export function getTestDatabaseUrl(): string {
 }
 
 export function createTestPrisma(): PrismaClient {
-  const url = getTestDatabaseUrl();
+  const url = withPoolParams(getTestDatabaseUrl());
   return new PrismaClient({
     datasources: { db: { url } },
   });

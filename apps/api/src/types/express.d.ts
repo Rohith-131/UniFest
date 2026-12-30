@@ -16,6 +16,7 @@ declare global {
     interface Request {
       auth?: RequestAuth;
       validated?: ValidatedRequestData;
+      idempotencyKey?: string;
     }
   }
 }

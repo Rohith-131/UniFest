@@ -7,12 +7,14 @@ import cookieParser from 'cookie-parser';
 import type { PrismaClient } from '@prisma/client';
 import { ALL_PERMISSIONS, type PublicConfig } from '@fest/shared';
 import type { AppEnv } from './config/env.js';
+import { domainEvents, type EventPublisher } from './events/bus.js';
 import { AppError } from './lib/errors.js';
 import { createRequireAuth, requirePermission } from './middleware/auth.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { createOriginGuard } from './middleware/origin.js';
 import { createAuthRouter } from './modules/auth/routes.js';
 import { createAdminRouter } from './modules/admin/routes.js';
+import { createBookingsRouter, createVenuesRouter } from './modules/bookings/routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -20,6 +22,7 @@ const __dirname = path.dirname(__filename);
 export interface CreateAppOptions {
   prisma: PrismaClient;
   env: AppEnv;
+  events?: EventPublisher;
   loginRateLimitMax?: number;
   enableTestPermissionRoutes?: boolean;
 }
@@ -34,10 +37,18 @@ const DEMO_CONFIG_ACCOUNTS: NonNullable<PublicConfig['demoAccounts']> = [
 ];
 
 export function createApp(options: CreateAppOptions): Express {
-  const { prisma, env, loginRateLimitMax, enableTestPermissionRoutes } = options;
+  const {
+    prisma,
+    env,
+    events = domainEvents,
+    loginRateLimitMax,
+    enableTestPermissionRoutes,
+  } = options;
   const app = express();
 
   app.disable('x-powered-by');
+  // Single hosting reverse proxy: enables accurate req.ip for rate-limiting and Secure cookies behind HTTPS proxy
+  app.set('trust proxy', 1);
   app.set('json replacer', (_key: string, value: unknown) =>
     typeof value === 'bigint' ? value.toString() : value
   );
@@ -80,6 +91,8 @@ export function createApp(options: CreateAppOptions): Express {
 
   apiRouter.use('/auth', createAuthRouter({ prisma, env, loginRateLimitMax }));
   apiRouter.use('/admin', createAdminRouter(prisma));
+  apiRouter.use('/venues', createVenuesRouter(prisma, events));
+  apiRouter.use('/bookings', createBookingsRouter(prisma, events));
 
   // Test-only permission routes — strictly gated so they NEVER ship in dev or production
   if (enableTestPermissionRoutes === true && env.NODE_ENV === 'test') {

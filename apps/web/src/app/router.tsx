@@ -20,9 +20,12 @@ const VendorHomePage = React.lazy(() => import('@/features/vendor/VendorHomePage
 
 const ClubLayout = React.lazy(() => import('@/layouts/ClubLayout'));
 const ClubHomePage = React.lazy(() => import('@/features/club/ClubHomePage'));
+const ClubAvailabilityPage = React.lazy(() => import('@/features/club/ClubAvailabilityPage'));
+const ClubBookingsPage = React.lazy(() => import('@/features/club/ClubBookingsPage'));
 
 const AdminLayout = React.lazy(() => import('@/layouts/AdminLayout'));
 const AdminHomePage = React.lazy(() => import('@/features/admin/AdminHomePage'));
+const AdminApprovalsPage = React.lazy(() => import('@/features/admin/AdminApprovalsPage'));
 const AdminUsersPage = React.lazy(() => import('@/features/admin/AdminUsersPage'));
 
 function RoleHomeRedirect() {
@@ -81,8 +84,8 @@ export function AppRouter() {
             }
           >
             <Route index element={<ClubHomePage />} />
-            <Route path="availability" element={<NotAvailablePage title="Venue Availability" section="Club" />} />
-            <Route path="bookings" element={<NotAvailablePage title="Bookings" section="Club" />} />
+            <Route path="availability" element={<ClubAvailabilityPage />} />
+            <Route path="bookings" element={<ClubBookingsPage />} />
             <Route path="events" element={<NotAvailablePage title="Club Events" section="Club" />} />
             <Route path="guests" element={<NotAvailablePage title="Guests & Performers" section="Club" />} />
           </Route>
@@ -97,7 +100,7 @@ export function AppRouter() {
             }
           >
             <Route index element={<AdminHomePage />} />
-            <Route path="approvals" element={<NotAvailablePage title="Booking Approvals" section="Admin" />} />
+            <Route path="approvals" element={<AdminApprovalsPage />} />
             <Route path="venues" element={<NotAvailablePage title="Venues" section="Admin" />} />
             <Route path="users" element={<AdminUsersPage />} />
             <Route path="audit" element={<NotAvailablePage title="Audit Log" section="Admin" />} />
