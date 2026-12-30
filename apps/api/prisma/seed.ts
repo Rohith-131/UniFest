@@ -3,9 +3,14 @@ import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
 import { seedDemoData } from './seed-lib.js';
 import { seedSlice2Activity } from './seed-slice2.js';
+import { seedSlice3Activity } from './seed-slice3.js';
 
 dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
 dotenv.config();
+
+function normalizePem(raw: string): string {
+  return raw.replace(/\\n/g, '\n').trim();
+}
 
 async function main() {
   if (process.env.DEMO_MODE !== 'true') {
@@ -16,21 +21,27 @@ async function main() {
   const seedPassword = process.env.SEED_PASSWORD;
   const paySecret = process.env.PAY_SECRET;
   const receiptSecret = process.env.RECEIPT_SECRET;
+  const passPrivateKey = process.env.PASS_PRIVATE_KEY;
+  const passPublicKey = process.env.PASS_PUBLIC_KEY;
   if (!seedPassword || seedPassword.length < 10) {
     console.error('SEED_PASSWORD must be set and at least 10 characters when DEMO_MODE=true.');
     process.exit(1);
   }
-  if (!paySecret || !receiptSecret) {
-    console.error('PAY_SECRET and RECEIPT_SECRET must be set to seed Slice 2 activity.');
+  if (!paySecret || !receiptSecret || !passPrivateKey || !passPublicKey) {
+    console.error('PAY_SECRET, RECEIPT_SECRET, PASS_PRIVATE_KEY, and PASS_PUBLIC_KEY must be set.');
     process.exit(1);
   }
 
   const prisma = new PrismaClient();
   try {
     await seedDemoData(prisma, seedPassword);
-    const activity = await seedSlice2Activity(prisma, { paySecret, receiptSecret });
+    const s2 = await seedSlice2Activity(prisma, { paySecret, receiptSecret });
+    const s3 = await seedSlice3Activity(prisma, {
+      passPrivateKey: normalizePem(passPrivateKey),
+      passPublicKey: normalizePem(passPublicKey),
+    });
     console.log(
-      `Seed completed idempotently (bookings seeded=${activity.seededBookings}, payments seeded=${activity.seededPayments}).`
+      `Seed completed idempotently (bookings=${s2.seededBookings}, payments=${s2.seededPayments}, guests=${s3.seededGuests}, checkins=${s3.seededCheckins}).`
     );
   } finally {
     await prisma.$disconnect();
