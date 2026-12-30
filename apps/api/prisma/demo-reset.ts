@@ -2,6 +2,7 @@ import path from 'node:path';
 import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
 import { ALL_TABLES_FOR_TRUNCATE, seedDemoData } from './seed-lib.js';
+import { seedSlice2Activity } from './seed-slice2.js';
 
 dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
 dotenv.config();
@@ -13,8 +14,14 @@ async function main() {
   }
 
   const seedPassword = process.env.SEED_PASSWORD;
+  const paySecret = process.env.PAY_SECRET;
+  const receiptSecret = process.env.RECEIPT_SECRET;
   if (!seedPassword || seedPassword.length < 10) {
     console.error('SEED_PASSWORD must be set and at least 10 characters.');
+    process.exit(1);
+  }
+  if (!paySecret || !receiptSecret) {
+    console.error('PAY_SECRET and RECEIPT_SECRET must be set.');
     process.exit(1);
   }
 
@@ -23,7 +30,8 @@ async function main() {
     const tableList = ALL_TABLES_FOR_TRUNCATE.map((t) => `"${t}"`).join(', ');
     await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${tableList} RESTART IDENTITY CASCADE`);
     await seedDemoData(prisma, seedPassword);
-    console.log('Demo reset completed: truncated all 26 tables and reseeded.');
+    await seedSlice2Activity(prisma, { paySecret, receiptSecret });
+    console.log('Demo reset completed: truncated all 26 tables and reseeded Slice 1 + Slice 2 data.');
   } finally {
     await prisma.$disconnect();
   }

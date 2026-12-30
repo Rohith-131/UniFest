@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import type { PrismaClient } from '@prisma/client';
 import { SESSION_COOKIE_NAME } from '../../src/lib/crypto.js';
+import { assertAllDbInvariants } from '../helpers/invariants.js';
 import {
   createTestApp,
   createTestPrisma,
@@ -44,6 +45,10 @@ describe('Part A: Venues & Room Bookings (fest_test)', () => {
 
   beforeEach(async () => {
     await resetAndSeedTestDb(prisma);
+  });
+
+  afterEach(async () => {
+    await assertAllDbInvariants(prisma);
   });
 
   afterAll(async () => {
