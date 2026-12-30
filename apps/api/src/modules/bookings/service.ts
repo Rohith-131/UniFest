@@ -1,7 +1,8 @@
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import {
   PERMISSIONS,
   type AuthUser,
+  type BookingConflictSuggestion,
   type BookingItem,
   type BookingListQuery,
   type BusyBlock,
@@ -85,6 +86,155 @@ function mapBooking(row: {
 
 function intervalsOverlap(aStart: Date, aEnd: Date, bStart: Date, bEnd: Date): boolean {
   return aStart < bEnd && aEnd > bStart;
+}
+
+function toIstDateString(date: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
+async function computeConflictSuggestions(
+  tx: Prisma.TransactionClient,
+  params: {
+    venue: { id: string; name: string; building: string; capacity: number };
+    startsAt: Date;
+    endsAt: Date;
+    headcount: number;
+    requiredFacilities: string[];
+  }
+): Promise<BookingConflictSuggestion[]> {
+  const MAX_SUGGESTIONS = 3;
+  const suggestions: BookingConflictSuggestion[] = [];
+
+  // 1. Other active rooms free at the requested time with enough capacity & required facilities (smallest first)
+  const candidateVenues = await tx.venue.findMany({
+    where: {
+      active: true,
+      id: { not: params.venue.id },
+      capacity: { gte: params.headcount },
+    },
+    orderBy: [{ capacity: 'asc' }, { name: 'asc' }],
+  });
+
+  const matchingVenues = candidateVenues.filter((v) =>
+    params.requiredFacilities.every((fac) => v.facilities.includes(fac))
+  );
+
+  if (matchingVenues.length > 0) {
+    const busyRows = await tx.booking.findMany({
+      where: {
+        venueId: { in: matchingVenues.map((v) => v.id) },
+        status: 'approved',
+        startsAt: { lt: params.endsAt },
+        endsAt: { gt: params.startsAt },
+      },
+      select: { venueId: true },
+    });
+    const busyVenueIds = new Set(busyRows.map((b) => b.venueId));
+
+    for (const v of matchingVenues) {
+      if (suggestions.length >= MAX_SUGGESTIONS) break;
+      if (busyVenueIds.has(v.id)) continue;
+      suggestions.push({
+        kind: 'alternate_venue',
+        venueId: v.id,
+        venueName: v.name,
+        venueBuilding: v.building,
+        venueCapacity: v.capacity,
+        startsAt: params.startsAt.toISOString(),
+        endsAt: params.endsAt.toISOString(),
+        reason: `Free at requested time · Capacity ${v.capacity}`,
+      });
+    }
+  }
+
+  if (suggestions.length >= MAX_SUGGESTIONS) {
+    return suggestions;
+  }
+
+  // 2. Nearest free times of the same duration in the same room on that IST day
+  const istDate = toIstDateString(params.startsAt);
+  const { startUtc: dayStartUtc, endUtc: dayEndUtc } = getIstDayBoundsUtc(istDate);
+  const sameRoomBusy = await tx.booking.findMany({
+    where: {
+      venueId: params.venue.id,
+      status: 'approved',
+      startsAt: { lt: dayEndUtc },
+      endsAt: { gt: dayStartUtc },
+    },
+    select: { startsAt: true, endsAt: true },
+    orderBy: { startsAt: 'asc' },
+  });
+
+  const durationMs = params.endsAt.getTime() - params.startsAt.getTime();
+  const stepMs = 30 * 60 * 1000;
+  const minFutureMs = Date.now() + 60 * 1000;
+  const targetStartMs = params.startsAt.getTime();
+
+  const campusStartMs = new Date(`${istDate}T08:00:00+05:30`).getTime();
+  const campusEndMs = new Date(`${istDate}T22:00:00+05:30`).getTime();
+
+  const collectSlots = (windowStartMs: number, windowEndMs: number) => {
+    const candidates: Array<{ startMs: number; endMs: number; distance: number }> = [];
+    for (let s = windowStartMs; s + durationMs <= windowEndMs; s += stepMs) {
+      if (s <= minFutureMs) continue;
+      const sDate = new Date(s);
+      const eDate = new Date(s + durationMs);
+      const overlapsBusy = sameRoomBusy.some((b) => intervalsOverlap(sDate, eDate, b.startsAt, b.endsAt));
+      if (!overlapsBusy) {
+        candidates.push({ startMs: s, endMs: s + durationMs, distance: Math.abs(s - targetStartMs) });
+      }
+    }
+    candidates.sort((a, b) => a.distance - b.distance || a.startMs - b.startMs);
+    return candidates;
+  };
+
+  const pickedIntervals: Array<{ startMs: number; endMs: number }> = [];
+  const tryPickFrom = (
+    candidates: Array<{ startMs: number; endMs: number; distance: number }>,
+    allowOverlapPicked: boolean
+  ) => {
+    for (const c of candidates) {
+      if (suggestions.length >= MAX_SUGGESTIONS) break;
+      const duplicateStart = pickedIntervals.some((p) => p.startMs === c.startMs);
+      if (duplicateStart) continue;
+      if (
+        !allowOverlapPicked &&
+        pickedIntervals.some((p) => c.startMs < p.endMs && c.endMs > p.startMs)
+      ) {
+        continue;
+      }
+      pickedIntervals.push({ startMs: c.startMs, endMs: c.endMs });
+      suggestions.push({
+        kind: 'alternate_time',
+        venueId: params.venue.id,
+        venueName: params.venue.name,
+        venueBuilding: params.venue.building,
+        venueCapacity: params.venue.capacity,
+        startsAt: new Date(c.startMs).toISOString(),
+        endsAt: new Date(c.endMs).toISOString(),
+        reason: `Nearest free slot in ${params.venue.name} on ${istDate}`,
+      });
+    }
+  };
+
+  // Prefer campus hours (08:00–22:00 IST) with non-overlapping slots first, then full IST day
+  const campusCandidates = collectSlots(campusStartMs, campusEndMs);
+  tryPickFrom(campusCandidates, false);
+  if (suggestions.length < MAX_SUGGESTIONS) {
+    const fullDayCandidates = collectSlots(dayStartUtc.getTime(), dayEndUtc.getTime());
+    tryPickFrom(fullDayCandidates, false);
+    if (suggestions.length < MAX_SUGGESTIONS) {
+      tryPickFrom(campusCandidates, true);
+      tryPickFrom(fullDayCandidates, true);
+    }
+  }
+
+  return suggestions.slice(0, MAX_SUGGESTIONS);
 }
 
 export function createBookingService(prisma: PrismaClient, events: EventPublisher) {
@@ -195,10 +345,18 @@ export function createBookingService(prisma: PrismaClient, events: EventPublishe
           select: { id: true },
         });
         if (approvedOverlap) {
+          const suggestions = await computeConflictSuggestions(tx, {
+            venue,
+            startsAt,
+            endsAt,
+            headcount: input.headcount,
+            requiredFacilities: input.requiredFacilities,
+          });
           throw new AppError(
             409,
             'BOOKING_CONFLICT',
-            'This slot overlaps an already approved booking for the selected venue'
+            'This slot overlaps an already approved booking for the selected venue',
+            { suggestions }
           );
         }
 

@@ -49,3 +49,24 @@ export function formatIstDate(utcIso: string): string {
     year: 'numeric',
   }).format(new Date(utcIso));
 }
+
+export function utcIsoToIstDateInput(utcIso: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: IST_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(utcIso));
+}
+
+export function utcIsoToIstTimeInput(utcIso: string): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: IST_TIMEZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(utcIso));
+  const hour = parts.find((p) => p.type === 'hour')?.value ?? '00';
+  const minute = parts.find((p) => p.type === 'minute')?.value ?? '00';
+  return `${hour}:${minute}`;
+}

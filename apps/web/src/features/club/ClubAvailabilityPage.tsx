@@ -1,9 +1,16 @@
 import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, CalendarClock, Clock, Users } from 'lucide-react';
+import { Building2, CalendarClock, Clock, Sparkles, Users } from 'lucide-react';
+import type { BookingConflictSuggestion } from '@fest/shared';
 import { api, ApiClientError } from '@/lib/api';
-import { formatIstTime, istDateTimeToUtcIso, todayIstDateString } from '@/lib/time';
+import {
+  formatIstTime,
+  istDateTimeToUtcIso,
+  todayIstDateString,
+  utcIsoToIstDateInput,
+  utcIsoToIstTimeInput,
+} from '@/lib/time';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -27,6 +34,9 @@ export default function ClubAvailabilityPage() {
   const [selectedFacilities, setSelectedFacilities] = React.useState<string[]>([]);
   const [requirements, setRequirements] = React.useState('');
   const [formError, setFormError] = React.useState<string | null>(null);
+  const [conflictSuggestions, setConflictSuggestions] = React.useState<BookingConflictSuggestion[]>(
+    []
+  );
 
   const venuesQuery = useQuery({
     queryKey: ['venues'],
@@ -68,9 +78,34 @@ export default function ClubAvailabilityPage() {
       navigate('/club/bookings');
     },
     onError: (err) => {
-      setFormError(err instanceof ApiClientError ? err.message : 'Could not submit booking request');
+      if (err instanceof ApiClientError) {
+        setFormError(err.message);
+        const details = err.details as { suggestions?: BookingConflictSuggestion[] } | undefined;
+        if (err.code === 'BOOKING_CONFLICT' && Array.isArray(details?.suggestions)) {
+          setConflictSuggestions(details.suggestions);
+        } else {
+          setConflictSuggestions([]);
+        }
+      } else {
+        setFormError('Could not submit booking request');
+        setConflictSuggestions([]);
+      }
     },
   });
+
+  function applySuggestion(suggestion: BookingConflictSuggestion) {
+    setSelectedVenueId(suggestion.venueId);
+    setDate(utcIsoToIstDateInput(suggestion.startsAt));
+    setStartTime(utcIsoToIstTimeInput(suggestion.startsAt));
+    setEndTime(utcIsoToIstTimeInput(suggestion.endsAt));
+    setFormError(null);
+    setConflictSuggestions([]);
+    pushToast({
+      tone: 'success',
+      title: 'Form updated with suggested slot',
+      description: `${suggestion.venueName} · ${formatIstTime(suggestion.startsAt)} – ${formatIstTime(suggestion.endsAt)} IST`,
+    });
+  }
 
   function toggleFacility(facility: string) {
     setSelectedFacilities((prev) =>
@@ -81,6 +116,7 @@ export default function ClubAvailabilityPage() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
+    setConflictSuggestions([]);
     if (!effectiveVenueId) {
       setFormError('Select a venue first.');
       return;
@@ -234,6 +270,45 @@ export default function ClubAvailabilityPage() {
                     className="rounded-[var(--radius-control)] border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-sm text-danger"
                   >
                     {formError}
+                  </div>
+                ) : null}
+
+                {conflictSuggestions.length > 0 ? (
+                  <div
+                    data-testid="conflict-suggestions"
+                    className="space-y-2 rounded-[var(--radius-control)] border border-primary/30 bg-primary-soft/50 p-3"
+                  >
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
+                      <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>Suggested alternatives (tap to fill)</span>
+                    </div>
+                    <div className="space-y-2">
+                      {conflictSuggestions.map((s, idx) => (
+                        <button
+                          key={`${s.kind}-${s.venueId}-${s.startsAt}-${idx}`}
+                          type="button"
+                          data-testid="conflict-suggestion"
+                          onClick={() => applySuggestion(s)}
+                          className="flex min-h-11 w-full flex-col gap-0.5 rounded-[var(--radius-control)] border border-border bg-surface px-3 py-2 text-left text-xs transition-colors hover:border-primary hover:bg-primary-soft/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-ink">
+                              {s.venueName}{' '}
+                              <span className="font-normal text-muted">
+                                ({s.venueBuilding}, cap {s.venueCapacity})
+                              </span>
+                            </span>
+                            <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-medium text-primary">
+                              {s.kind === 'alternate_venue' ? 'Other room' : 'Same room · other time'}
+                            </span>
+                          </div>
+                          <div className="font-medium text-ink">
+                            {formatIstTime(s.startsAt)} – {formatIstTime(s.endsAt)} IST
+                          </div>
+                          <div className="text-muted">{s.reason}</div>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 ) : null}
 
