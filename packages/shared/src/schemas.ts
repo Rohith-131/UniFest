@@ -224,3 +224,92 @@ export const reversePaymentSchema = z
   .strict();
 
 export type ReversePaymentInput = z.infer<typeof reversePaymentSchema>;
+
+// --- Slice 3: Guests, Invitations, Passes, Check-in, Dashboard ---
+export const GUEST_KINDS = ['guest', 'performer'] as const;
+export type GuestKind = (typeof GUEST_KINDS)[number];
+
+export const INVITATION_STATUSES = ['sent', 'accepted', 'declined', 'revoked'] as const;
+export type InvitationStatus = (typeof INVITATION_STATUSES)[number];
+
+export const ITINERARY_KINDS = [
+  'arrival',
+  'transport',
+  'rehearsal',
+  'performance',
+  'hospitality',
+  'departure',
+] as const;
+export type ItineraryKind = (typeof ITINERARY_KINDS)[number];
+
+export const createInvitationSchema = z
+  .object({
+    name: nameSchema,
+    email: emailSchema,
+    kind: z.enum(GUEST_KINDS),
+  })
+  .strict();
+
+export type CreateInvitationInput = z.infer<typeof createInvitationSchema>;
+
+export const itineraryItemInputSchema = z
+  .object({
+    kind: z.enum(ITINERARY_KINDS),
+    title: z.string().trim().min(2, 'Title must be at least 2 characters').max(140),
+    startsAt: z.string().datetime({ offset: true, message: 'Invalid itinerary time' }),
+    location: z.string().trim().min(2, 'Location is required').max(160),
+    notes: z.string().trim().max(500).optional(),
+  })
+  .strict();
+
+export const updateItinerarySchema = z
+  .object({
+    items: z.array(itineraryItemInputSchema).max(50),
+  })
+  .strict();
+
+export type UpdateItineraryInput = z.infer<typeof updateItinerarySchema>;
+
+export const respondInvitationSchema = z
+  .object({
+    decision: z.enum(['accept', 'decline']),
+  })
+  .strict();
+
+export type RespondInvitationInput = z.infer<typeof respondInvitationSchema>;
+
+export const createCheckinSchema = z
+  .object({
+    token: z.string().trim().min(10).max(2048).optional(),
+    shortCode: z.string().trim().min(4).max(20).optional(),
+    gate: z.string().trim().min(2, 'Gate name is required').max(80),
+  })
+  .strict()
+  .refine((v) => Boolean(v.token) !== Boolean(v.shortCode), {
+    message: 'Provide either token or shortCode',
+  });
+
+export type CreateCheckinInput = z.infer<typeof createCheckinSchema>;
+
+export const checkinListQuerySchema = z
+  .object({
+    day: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'day must be YYYY-MM-DD')
+      .optional(),
+    gate: z.string().trim().min(1).max(80).optional(),
+  })
+  .strict();
+
+export type CheckinListQuery = z.infer<typeof checkinListQuerySchema>;
+
+export const dashboardQuerySchema = z
+  .object({
+    day: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'day must be YYYY-MM-DD')
+      .optional(),
+  })
+  .strict();
+
+export type DashboardQuery = z.infer<typeof dashboardQuerySchema>;

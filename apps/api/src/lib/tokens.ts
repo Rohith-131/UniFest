@@ -141,3 +141,100 @@ export function hashCanonicalRequest(payload: Record<string, unknown>): string {
   }
   return crypto.createHash('sha256').update(JSON.stringify(canonical), 'utf8').digest('hex');
 }
+
+// --- Slice 3: Ed25519 Pass Tokens & 256-bit Invitation Link Tokens ---
+
+export interface PassTokenPayload {
+  v: 1;
+  typ: 'pass';
+  passId: string;
+  ver: number;
+}
+
+export function signPassToken(
+  payload: { passId: string; ver: number },
+  privateKeyPem: string
+): string {
+  const full: PassTokenPayload = {
+    v: 1,
+    typ: 'pass',
+    passId: payload.passId,
+    ver: payload.ver,
+  };
+  const payloadB64 = Buffer.from(JSON.stringify(full), 'utf8').toString('base64url');
+  const signature = crypto.sign(null, Buffer.from(payloadB64, 'utf8'), privateKeyPem);
+  return `${payloadB64}.${signature.toString('base64url')}`;
+}
+
+export function verifyPassToken(token: string, publicKeyPem: string): PassTokenPayload | null {
+  const parts = token.split('.');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+  const [payloadB64, sigB64] = parts;
+
+  let sigBuf: Buffer;
+  try {
+    sigBuf = Buffer.from(sigB64, 'base64url');
+  } catch {
+    return null;
+  }
+
+  let validSig = false;
+  try {
+    validSig = crypto.verify(null, Buffer.from(payloadB64, 'utf8'), publicKeyPem, sigBuf);
+  } catch {
+    return null;
+  }
+  if (!validSig) return null;
+
+  try {
+    const decoded = JSON.parse(
+      Buffer.from(payloadB64, 'base64url').toString('utf8')
+    ) as Partial<PassTokenPayload>;
+    if (
+      !decoded ||
+      typeof decoded !== 'object' ||
+      decoded.v !== 1 ||
+      decoded.typ !== 'pass' ||
+      typeof decoded.passId !== 'string' ||
+      typeof decoded.ver !== 'number' ||
+      !Number.isInteger(decoded.ver) ||
+      decoded.ver < 1
+    ) {
+      return null;
+    }
+    return decoded as PassTokenPayload;
+  } catch {
+    return null;
+  }
+}
+
+export function generateInviteLinkToken(): string {
+  return crypto.randomBytes(32).toString('base64url');
+}
+
+export function hashInviteLinkToken(token: string): string {
+  return crypto.createHash('sha256').update(token, 'utf8').digest('hex');
+}
+
+export function getIstDateString(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
+export function getFestPassWindow(
+  options: { festStartDate?: string; festEndDate?: string },
+  now: Date = new Date()
+): { validFrom: Date; validTo: Date } {
+  const startDay = options.festStartDate ?? getIstDateString(now);
+  const endDay =
+    options.festEndDate ??
+    getIstDateString(new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000));
+
+  const validFrom = new Date(`${startDay}T00:00:00+05:30`);
+  const validTo = new Date(`${endDay}T23:59:59.999+05:30`);
+  return { validFrom, validTo };
+}

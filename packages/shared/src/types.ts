@@ -180,3 +180,114 @@ export interface ReversedPaymentResult {
   studentBalanceAfter: number;
   createdAt: string;
 }
+
+// --- Slice 3 DTOs ---
+export interface ItineraryItemDto {
+  id: string;
+  kind: 'arrival' | 'transport' | 'rehearsal' | 'performance' | 'hospitality' | 'departure';
+  title: string;
+  startsAt: string;
+  location: string;
+  notes: string | null;
+}
+
+export interface PassDto {
+  id: string;
+  shortCode: string;
+  validFrom: string;
+  validTo: string;
+  version: number;
+  status: 'active' | 'revoked';
+  holderName: string;
+  holderKind: 'student' | 'guest' | 'performer';
+  token?: string;
+}
+
+export interface InvitationItem {
+  id: string;
+  guestId: string;
+  guestName: string;
+  guestEmail: string;
+  guestKind: 'guest' | 'performer';
+  clubId: string | null;
+  hostName: string;
+  status: 'sent' | 'accepted' | 'declined' | 'revoked';
+  expiresAt: string;
+  createdAt: string;
+  passStatus: 'active' | 'revoked' | null;
+  passShortCode: string | null;
+  itineraryItems: ItineraryItemDto[];
+}
+
+export interface PublicGuestInvitationView {
+  invitationId: string;
+  guestName: string;
+  guestKind: 'guest' | 'performer';
+  hostName: string;
+  status: 'sent' | 'accepted' | 'declined' | 'revoked';
+  expiresAt: string;
+  itineraryItems: ItineraryItemDto[];
+  pass: PassDto | null;
+}
+
+export interface CheckinItem {
+  id: string;
+  passId: string;
+  festDay: string;
+  gate: string;
+  scannedByName: string;
+  holderName: string;
+  holderKind: 'student' | 'guest' | 'performer';
+  shortCode: string;
+  createdAt: string;
+}
+
+export interface CheckinAdmittedResult {
+  result: 'admitted';
+  checkin: CheckinItem;
+}
+
+export interface AdminDashboardData {
+  day: string;
+  generatedAt: string;
+  counts: {
+    pendingBookings: number;
+    pendingAccounts: number;
+    bookingsThatDay: number;
+    netSalesPaise: number;
+    grossSalesPaise: number;
+    reversalsPaise: number;
+    redemptions: number;
+    footfallTotal: number;
+    footfallStudents: number;
+    footfallGuests: number;
+  };
+  hourly: Array<{
+    hour: number;
+    label: string;
+    netSalesPaise: number;
+    admissions: number;
+  }>;
+  pendingBookingQueue: Array<{
+    id: string;
+    purpose: string;
+    venueName: string;
+    clubName: string;
+    startsAt: string;
+  }>;
+  pendingAccountQueue: Array<{
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    createdAt: string;
+  }>;
+  recentActivity: Array<{
+    id: string;
+    action: string;
+    entityType: string;
+    actorName: string | null;
+    actorEmail: string | null;
+    createdAt: string;
+  }>;
+}

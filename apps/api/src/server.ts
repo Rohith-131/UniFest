@@ -4,7 +4,7 @@ import { logger } from './lib/logger.js';
 import { createApp } from './app.js';
 
 const env = getEnv();
-const prisma = createPrismaClient(env.DATABASE_URL);
+const prisma = createPrismaClient(env.DATABASE_URL, env.DB_POOL_SIZE);
 const app = createApp({ prisma, env });
 
 const server = app.listen(env.PORT, () => {

@@ -333,6 +333,7 @@ model Pass {
   id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   invitationId String?          @unique @map("invitation_id") @db.Uuid
   userId       String?          @unique @map("user_id") @db.Uuid
+  shortCode    String           @unique @map("short_code")
   validFrom    DateTime         @map("valid_from") @db.Timestamptz(6)
   validTo      DateTime         @map("valid_to") @db.Timestamptz(6)
   version      Int              @default(1)

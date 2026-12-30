@@ -13,6 +13,10 @@ export interface DomainEvents {
   'payment_request.cancelled': { paymentRequestId: string; vendorId: string };
   'receipt.collected': { paymentRequestId: string; transactionId: string; vendorId: string };
   'payment.reversed': { reversalTransactionId: string; reversesTransactionId: string; amount: number; actorId: string };
+  'invitation.created': { invitationId: string; guestId: string; clubId: string | null };
+  'invitation.responded': { invitationId: string; decision: 'accept' | 'decline'; passId?: string };
+  'invitation.revoked': { invitationId: string; actorId: string };
+  'checkin.admitted': { checkinId: string; passId: string; festDay: string; gate: string };
 }
 
 export interface EventPublisher {

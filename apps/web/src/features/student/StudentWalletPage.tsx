@@ -97,8 +97,8 @@ export default function StudentWalletPage() {
   const transactions = txQuery.data?.transactions ?? [];
 
   return (
-    <div className="space-y-5">
-      <Card>
+    <div className="min-w-0 max-w-full space-y-5 overflow-x-hidden">
+      <Card className="min-w-0 overflow-hidden">
         <CardHeader>
           <CardDescription>Available Wallet Balance</CardDescription>
           {walletQuery.isLoading ? (
@@ -219,10 +219,10 @@ export default function StudentWalletPage() {
             {transactions.map((tx) => {
               const isCredit = tx.signedAmount > 0;
               return (
-                <Card key={tx.entryId}>
-                  <CardContent className="space-y-2.5 py-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-start gap-2.5">
+                <Card key={tx.entryId} className="min-w-0 overflow-hidden">
+                  <CardContent className="min-w-0 space-y-2.5 p-4">
+                    <div className="flex min-w-0 items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 items-start gap-2.5">
                         <div
                           className={
                             isCredit
@@ -236,16 +236,16 @@ export default function StudentWalletPage() {
                             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                           )}
                         </div>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-ink">
                             {tx.counterpartyName}
                           </p>
                           <p className="text-xs text-muted">{formatIstDateTime(tx.createdAt)} IST</p>
-                          {tx.note ? <p className="text-xs text-muted">{tx.note}</p> : null}
+                          {tx.note ? <p className="break-words text-xs text-muted">{tx.note}</p> : null}
                         </div>
                       </div>
 
-                      <div className="text-right shrink-0">
+                      <div className="shrink-0 text-right">
                         <p
                           className={
                             isCredit

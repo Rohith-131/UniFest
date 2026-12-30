@@ -39,6 +39,15 @@ const envSchema = z
     DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
     PROOF_DATABASE_URL: z.string().min(1, 'PROOF_DATABASE_URL is required'),
     TEST_DATABASE_URL: z.string().min(1).optional(),
+    DB_POOL_SIZE: z.coerce.number().int().min(1).max(100).default(10),
+    FEST_START_DATE: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'FEST_START_DATE must be YYYY-MM-DD')
+      .optional(),
+    FEST_END_DATE: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'FEST_END_DATE must be YYYY-MM-DD')
+      .optional(),
     DEMO_MODE: z
       .enum(['true', 'false'])
       .default('false')

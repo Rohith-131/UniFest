@@ -26,7 +26,7 @@ export function getTestDatabaseUrl(): string {
 }
 
 export function createTestPrisma(): PrismaClient {
-  const url = withPoolParams(getTestDatabaseUrl());
+  const url = withPoolParams(getTestDatabaseUrl(), 30);
   return new PrismaClient({
     datasources: { db: { url } },
   });
