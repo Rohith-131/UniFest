@@ -2,8 +2,8 @@
 
 Production-grade **PERN + TypeScript** modular monolith for end-to-end campus fest operations: authentication & RBAC, venue booking with database-level clash prevention, double-entry student/vendor wallets, dual QR payment + receipt verification flows, guest/performer invitations & Ed25519 passes, gate check-in, live SQL-aggregated Admin Dashboard, and an isolated Proof Lab concurrency simulator.
 
-- **Live Deployment URL**: _Placeholder — paste your Render URL (`https://<service>.onrender.com`) after following [docs/deploy.md](docs/deploy.md)._
-
+- **Live Deployment:** [https://unifest.onrender.com](https://unifest.onrender.com)
+- **GitHub Repository:** [https://github.com/Rohith-131/UniFest](https://github.com/Rohith-131/UniFest)
 ---
 
 ## Implemented Features
